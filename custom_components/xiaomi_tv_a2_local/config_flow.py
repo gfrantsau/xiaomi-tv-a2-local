@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-from androidtvremote2 import CannotConnect, ConnectionClosed, InvalidAuth
+from androidtvremote2 import AndroidTVRemote, CannotConnect, ConnectionClosed, InvalidAuth
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
@@ -19,8 +19,6 @@ from homeassistant.const import CONF_HOST, CONF_MAC, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-
-from .api import XiaomiTVA2Remote
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,7 +37,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
     _host: str
     _name: str
     _mac: str
-    _api: XiaomiTVA2Remote
+    _api: AndroidTVRemote
     _certfile: Path
     _keyfile: Path
 
@@ -62,7 +60,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _probe(self, host: str) -> tuple[str, str]:
         certfile, keyfile = self._probe_paths(host)
         loop = asyncio.get_running_loop()
-        remote = XiaomiTVA2Remote(
+        remote = AndroidTVRemote(
             client_name=self._client_name(),
             certfile=str(certfile),
             keyfile=str(keyfile),
@@ -92,13 +90,13 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._keyfile.unlink(missing_ok=True)
 
         loop = asyncio.get_running_loop()
-        self._api = XiaomiTVA2Remote(
+        self._api = AndroidTVRemote(
             client_name=self._client_name(),
             certfile=str(self._certfile),
             keyfile=str(self._keyfile),
             host=self._host,
             loop=loop,
-            enable_ime=True,
+            enable_ime=False,
         )
         await self._api.async_generate_cert_if_missing()
         try:
@@ -108,7 +106,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._certfile.unlink(missing_ok=True)
             self._keyfile.unlink(missing_ok=True)
             loop = asyncio.get_running_loop()
-            self._api = XiaomiTVA2Remote(
+            self._api = AndroidTVRemote(
                 client_name=self._client_name(),
                 certfile=str(self._certfile),
                 keyfile=str(self._keyfile),
