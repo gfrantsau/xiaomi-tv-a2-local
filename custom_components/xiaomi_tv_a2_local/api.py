@@ -189,7 +189,7 @@ class XiaomiTVA2Api:
     def _handle_reauth(self) -> None:
         self._available = False
         self._notify()
-        self.hass.async_create_task(self.entry.async_start_reauth(self.hass))
+        self.entry.async_start_reauth(self.hass)
 
     @callback
     def _notify(self) -> None:
