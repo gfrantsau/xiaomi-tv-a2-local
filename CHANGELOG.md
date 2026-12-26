@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9 - 2026-12-26
+
+- Match the X.509 client certificate common name to the Android TV Remote pairing client name.
+- Keep the same identity string in the pairing request and the TLS client certificate.
+- Correct the previous `CN=atvremote` assumption; `atvremote` is the Android TV Remote service name, not the working Xiaomi client certificate name.
+
 ## 1.0.8 - 2026-12-26
 
 - Fix the legacy certificate migration path that caused every existing entry with the old certificate format to remain `Not loaded`.
