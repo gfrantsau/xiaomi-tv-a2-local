@@ -44,6 +44,10 @@ class XiaomiTVA2Remote(RemoteEntity):
         return self.api.current_app
 
     @property
+    def activity_list(self) -> list[str]:
+        return [self.api.current_app] if self.api.current_app else []
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         info = self.api.device_info or {}
         return {
