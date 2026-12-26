@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from androidtvremote2 import CannotConnect, InvalidAuth
+from androidtvremote2 import InvalidAuth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
 
 from .api import XiaomiTVA2Api
@@ -31,8 +31,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await api.async_setup()
     except InvalidAuth as exc:
         raise ConfigEntryAuthFailed("The TV rejected the saved pairing") from exc
-    except CannotConnect as exc:
-        raise ConfigEntryNotReady("Unable to connect to the TV") from exc
 
     hass.data[DOMAIN][entry.entry_id] = api
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
