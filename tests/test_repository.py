@@ -11,7 +11,7 @@ class RepositoryTests(unittest.TestCase):
     def test_manifest(self) -> None:
         manifest = json.loads((INTEGRATION / "manifest.json").read_text())
         self.assertEqual(manifest["domain"], "xiaomi_tv_a2_local")
-        self.assertEqual(manifest["requirements"], ["androidtvremote2==0.3.3"])
+        self.assertEqual(manifest["requirements"], ["androidtvremote2>=0.3.3"])
         self.assertEqual(manifest["version"], "1.0.0")
 
     def test_required_files(self) -> None:
