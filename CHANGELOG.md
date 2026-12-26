@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.18 - 2026-12-26
+
+- Start Android TV Remote telemetry on every MiLink setup and reconnect path.
+- Keep telemetry retry state explicit instead of stopping just because device information arrived.
+- Bootstrap an initial volume reading with a balanced mute/unmute probe when the TV does not publish volume telemetry on connect.
+- Keep MiLink as the primary control channel while using Android TV Remote only for optional state telemetry.
+
 ## 1.0.17 - 2026-12-26
 
 - Retry Android TV Remote telemetry while MiLink remains connected, covering TVs that start the remote service slightly later.
