@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.14 - 2026-12-26
+
+- Add automatic Wake-on-LAN power-on for TVs that are in standby and no longer accept a live remote connection.
+- Learn and persist the TV MAC address from its Android TV Remote service without requiring pairing.
+- Retry the local MiLink/Android TV Remote connection after sending the wake packet.
+- Use the same wake logic for both the media player and remote entities.
+
 ## 1.0.13 - 2026-12-26
 
 - Fix the Home Assistant config schema declaration so config-entry setup reaches the integration setup code correctly.
