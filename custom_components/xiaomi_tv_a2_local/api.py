@@ -60,6 +60,8 @@ class XiaomiTVA2Api:
         self.host = entry.data["host"]
         self.mac = entry.data["mac"]
         self._available = False
+        self._power_state: bool | None = None
+        self._telemetry_volume: dict[str, Any] | None = None
         self._lock = asyncio.Lock()
         self._retry_task: asyncio.Task[None] | None = None
 
@@ -83,14 +85,19 @@ class XiaomiTVA2Api:
             enable_ime=entry.options.get(CONF_ENABLE_IME, DEFAULT_ENABLE_IME),
             enable_voice=entry.options.get(CONF_ENABLE_VOICE, DEFAULT_ENABLE_VOICE),
         )
-        self.client.add_is_on_updated_callback(self._handle_state)
+        self.client.add_is_on_updated_callback(self._handle_power_state)
         self.client.add_current_app_updated_callback(self._handle_state)
-        self.client.add_volume_info_updated_callback(self._handle_state)
-        self.client.add_is_available_updated_callback(self._handle_available)
+        self.client.add_volume_info_updated_callback(self._handle_volume_info)
+        if self.protocol != "milink":
+            self.client.add_is_available_updated_callback(self._handle_available)
 
     @property
     def signal(self) -> str:
         return f"{DOMAIN}_update_{self.entry.entry_id}"
+
+    @property
+    def can_wake(self) -> bool:
+        return self._normalize_mac(self.mac) is not None
 
     @property
     def available(self) -> bool:
@@ -99,34 +106,51 @@ class XiaomiTVA2Api:
     @property
     def is_on(self) -> bool | None:
         if self.protocol == "milink":
+            if self._power_state is not None:
+                return self._power_state
             return self.milink.is_on if self.milink else None
         return self.client.is_on
 
     @property
     def current_app(self) -> str | None:
         if self.protocol == "milink":
-            return None
+            return self.client.current_app
         return self.client.current_app
 
     @property
     def volume_info(self) -> dict[str, Any] | None:
         if self.protocol == "milink":
-            return None
+            return dict(self._telemetry_volume) if self._telemetry_volume else None
         info = self.client.volume_info
         return dict(info) if info else None
 
     @property
     def device_info(self) -> dict[str, Any] | None:
         if self.protocol == "milink":
+            info = self.client.device_info
+            if info:
+                return dict(info)
             return {"manufacturer": "Xiaomi", "model": "Xiaomi TV A2 (MiLink)"}
         info = self.client.device_info
         return dict(info) if info else None
 
     @property
     def is_voice_enabled(self) -> bool | None:
-        if self.protocol == "milink":
+        if self.protocol == "milink" and self.client.is_voice_enabled is None:
             return False
         return self.client.is_voice_enabled
+
+    @staticmethod
+    def _read_arp_mac_sync(host: str) -> str | None:
+        try:
+            text = Path("/proc/net/arp").read_text(encoding="utf-8")
+        except OSError:
+            return None
+        for line in text.splitlines()[1:]:
+            fields = line.split()
+            if len(fields) >= 4 and fields[0] == host and fields[2] != "0x0":
+                return fields[3]
+        return None
 
     @staticmethod
     def _normalize_mac(mac: str | None) -> str | None:
@@ -140,6 +164,20 @@ class XiaomiTVA2Api:
     async def _refresh_mac(self) -> None:
         if self._normalize_mac(self.mac):
             return
+
+        arp_mac = await self.hass.async_add_executor_job(
+            self._read_arp_mac_sync,
+            self.host,
+        )
+        normalized_arp = self._normalize_mac(arp_mac)
+        if normalized_arp:
+            self.mac = normalized_arp
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={**self.entry.data, "mac": normalized_arp},
+            )
+            return
+
         try:
             cert_exists, key_exists = await asyncio.gather(
                 self.hass.async_add_executor_job(self.certfile.is_file),
@@ -191,6 +229,8 @@ class XiaomiTVA2Api:
 
         if self._available:
             await self.async_send_key("POWER")
+            self._power_state = True
+            self._notify()
             return
 
         await self._refresh_mac()
@@ -199,7 +239,15 @@ class XiaomiTVA2Api:
                 "The TV is offline and no Wake-on-LAN MAC address is available"
             )
 
+        self._power_state = False
+        self._notify()
         self._start_wake_retry_task()
+
+    async def async_turn_off(self) -> None:
+        if self._available:
+            await self.async_send_key("POWER")
+            self._power_state = False
+            self._notify()
 
     def _start_wake_retry_task(self) -> None:
         if self._retry_task and not self._retry_task.done():
@@ -231,10 +279,38 @@ class XiaomiTVA2Api:
                             timeout=5.0,
                         )
                 self._available = True
+                self._power_state = True
                 self._notify()
+                await self._start_atv_telemetry()
                 return
             except (CannotConnect, ConnectionClosed, TimeoutError, OSError):
                 continue
+
+    async def _start_atv_telemetry(self) -> None:
+        if self.protocol != "milink":
+            return
+        try:
+            cert_exists, key_exists = await asyncio.gather(
+                self.hass.async_add_executor_job(self.certfile.is_file),
+                self.hass.async_add_executor_job(self.keyfile.is_file),
+            )
+            if not cert_exists or not key_exists:
+                return
+            await asyncio.wait_for(self.client.async_connect(), timeout=5.0)
+        except InvalidAuth:
+            _LOGGER.debug(
+                "Android TV Remote telemetry is not paired for %s; MiLink remains active",
+                self.host,
+            )
+        except (CannotConnect, ConnectionClosed, TimeoutError, OSError) as exc:
+            _LOGGER.debug(
+                "Android TV Remote telemetry is unavailable for %s (%s: %s)",
+                self.host,
+                type(exc).__name__,
+                str(exc) or "no error details",
+            )
+        else:
+            self.client.keep_reconnecting()
 
     async def async_setup(self) -> None:
         await self._refresh_mac()
@@ -402,6 +478,8 @@ class XiaomiTVA2Api:
                 if not self.milink:
                     raise ConnectionClosed("MiLink is not connected")
                 await self.milink.async_send_key(key, hold=hold)
+                if str(key).upper().replace("KEYCODE_", "") == "POWER":
+                    self._power_state = self.milink.is_on
                 if delay:
                     await asyncio.sleep(delay)
             return
@@ -438,9 +516,11 @@ class XiaomiTVA2Api:
     async def async_set_volume_level(self, level: float) -> None:
         if not 0 <= level <= 1:
             raise ValueError("volume must be between 0 and 1")
-        if self.protocol == "milink":
-            raise NotImplementedError("MiLink does not report absolute volume")
         info = self.volume_info
+        if self.protocol == "milink" and not info:
+            raise ConnectionClosed(
+                "Absolute volume is unavailable until Android TV Remote telemetry is connected"
+            )
         if not info or not info.get("max"):
             raise ConnectionClosed("The TV has not reported volume information")
         current = int(info["level"])
@@ -480,6 +560,19 @@ class XiaomiTVA2Api:
 
     @callback
     def _handle_state(self, *_args: Any) -> None:
+        self._notify()
+
+    @callback
+    def _handle_power_state(self, is_on: bool) -> None:
+        self._power_state = is_on
+        self._notify()
+
+    @callback
+    def _handle_volume_info(self, volume_info: Any) -> None:
+        try:
+            self._telemetry_volume = dict(volume_info)
+        except (TypeError, ValueError):
+            self._telemetry_volume = None
         self._notify()
 
     @callback
