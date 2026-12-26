@@ -67,14 +67,16 @@ class XiaomiTVA2Api:
         self.certfile = root / f"{identity}.pem"
         self.keyfile = root / f"{identity}.key"
 
+        self.client_name = "Home Assistant - Xiaomi TV A2 Local"
         self._certificate_replaced = not is_xiaomi_certificate(
             self.certfile,
             self.keyfile,
+            self.client_name,
         )
 
         loop = asyncio.get_running_loop()
         self.client = XiaomiTVA2Remote(
-            client_name="Home Assistant - Xiaomi TV A2 Local",
+            client_name=self.client_name,
             certfile=str(self.certfile),
             keyfile=str(self.keyfile),
             host=self.host,
