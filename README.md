@@ -33,7 +33,7 @@ The integration uses:
 
 - TCP 6467 for pairing
 - TCP 6466 for the persistent control session
-- TLS 1.2 on the Xiaomi A2 remote transport
+- the standard TLS implementation from androidtvremote2
 - mDNS service discovery through the Home Assistant zeroconf integration
 
 No inbound server is opened by this integration.
