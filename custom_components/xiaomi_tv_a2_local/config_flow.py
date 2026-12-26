@@ -87,7 +87,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
 
         self._certfile, self._keyfile = self._paths(self._mac)
-        if reset_certificate:
+        if reset_certificate or self.source not in {SOURCE_REAUTH, SOURCE_RECONFIGURE}:
             self._certfile.unlink(missing_ok=True)
             self._keyfile.unlink(missing_ok=True)
 
