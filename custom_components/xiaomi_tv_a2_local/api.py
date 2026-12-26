@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import ssl
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,33 @@ from .const import (
     DEFAULT_ENABLE_VOICE,
     DOMAIN,
 )
+
+
+class XiaomiTVA2Remote(AndroidTVRemote):
+    """Android TV Remote client with Xiaomi-compatible TLS 1.2."""
+
+    async def _create_ssl_context(self) -> ssl.SSLContext:
+        if self._ssl_context:
+            return self._ssl_context
+
+        def load_context() -> ssl.SSLContext:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.maximum_version = ssl.TLSVersion.TLSv1_2
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE
+            context.load_cert_chain(self._certfile, self._keyfile)
+            return context
+
+        try:
+            self._ssl_context = await asyncio.get_running_loop().run_in_executor(
+                None,
+                load_context,
+            )
+        except FileNotFoundError as exc:
+            raise InvalidAuth from exc
+        return self._ssl_context
+
 
 class XiaomiTVA2Api:
     def __init__(self, hass: HomeAssistant, entry) -> None:
@@ -33,7 +61,7 @@ class XiaomiTVA2Api:
         self.keyfile = root / f"{identity}.key"
 
         loop = asyncio.get_running_loop()
-        self.client = AndroidTVRemote(
+        self.client = XiaomiTVA2Remote(
             client_name="Home Assistant - Xiaomi TV A2 Local",
             certfile=str(self.certfile),
             keyfile=str(self.keyfile),
