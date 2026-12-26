@@ -8,16 +8,16 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-CERT_COMMON_NAME = "atvremote"
+CERT_COMMON_NAME = "Home Assistant - Xiaomi TV A2 Local"
 CERT_VALIDITY_DAYS = 3650
 
 
-def generate_client_certificate(certfile: Path, keyfile: Path) -> None:
+def generate_client_certificate(certfile: Path, keyfile: Path, common_name: str = CERT_COMMON_NAME) -> None:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
     now = datetime.now(timezone.utc)
     subject = x509.Name(
-        [x509.NameAttribute(NameOID.COMMON_NAME, CERT_COMMON_NAME)]
+        [x509.NameAttribute(NameOID.COMMON_NAME, common_name)]
     )
     certificate = (
         x509.CertificateBuilder()
@@ -41,7 +41,7 @@ def generate_client_certificate(certfile: Path, keyfile: Path) -> None:
     )
 
 
-def is_xiaomi_certificate(certfile: Path, keyfile: Path) -> bool:
+def is_xiaomi_certificate(certfile: Path, keyfile: Path, common_name: str = CERT_COMMON_NAME) -> bool:
     if not certfile.is_file() or not keyfile.is_file():
         return False
 
@@ -50,7 +50,7 @@ def is_xiaomi_certificate(certfile: Path, keyfile: Path) -> bool:
         common_names = certificate.subject.get_attributes_for_oid(
             NameOID.COMMON_NAME
         )
-        if len(common_names) != 1 or common_names[0].value != CERT_COMMON_NAME:
+        if len(common_names) != 1 or common_names[0].value != common_name:
             return False
 
         for extension_type in (
