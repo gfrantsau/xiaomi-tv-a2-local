@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.20 - 2026-12-26
+
+- Do not send duplicate `POWER` commands through Android TV Remote and MiLink during one wake attempt.
+- Wait for Android TV Remote to confirm the TV is on before considering a network wake successful.
+- Use MiLink `POWER` only when the Android TV Remote wake attempt did not confirm the TV is on.
+- Replace the mute-only volume probe with a reversible volume up/down probe so the TV publishes its current volume level.
+- Keep the volume probe reversible when the first volume event is delayed.
+
 ## 1.0.19 - 2026-12-26
 
 - Wake the TV through an already-paired Android TV Remote `POWER` command when that service is reachable during standby.
