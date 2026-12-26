@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from pathlib import Path
 from typing import Any
@@ -55,7 +56,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _probe(self, host: str) -> tuple[str, str]:
         certfile, keyfile = self._probe_paths(host)
-        loop = __import__("asyncio").get_running_loop()
+        loop = asyncio.get_running_loop()
         remote = AndroidTVRemote(
             client_name=self._client_name(),
             certfile=str(certfile),
