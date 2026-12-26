@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.11 - 2026-12-26
+
+- Add automatic MiLink detection on TCP 6091 for Xiaomi TVs.
+- Existing Android TV Remote entries automatically switch to MiLink when the service is available.
+- New setup prefers MiLink and skips Android TV Remote pairing when MiLink is present.
+- Keep Android TV Remote as the fallback for TVs without MiLink.
+- Fix MiLink volume/mute command paths.
+
 ## 1.0.10 - 2026-12-26
 
 - Match the proven Xiaomi Android TV Remote client identity: `clientName = "Mi Remote"`.
