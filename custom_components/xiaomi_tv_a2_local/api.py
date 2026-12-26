@@ -11,6 +11,7 @@ from androidtvremote2 import AndroidTVRemote, CannotConnect, ConnectionClosed, I
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
+from .certificate import generate_client_certificate
 from .const import (
     CONF_ENABLE_IME,
     CONF_ENABLE_VOICE,
@@ -64,6 +65,9 @@ class XiaomiTVA2Api:
         identity = hashlib.sha256(self.host.encode()).hexdigest()[:16]
         self.certfile = root / f"{identity}.pem"
         self.keyfile = root / f"{identity}.key"
+
+        if not self.certfile.is_file() or not self.keyfile.is_file():
+            generate_client_certificate(self.certfile, self.keyfile)
 
         loop = asyncio.get_running_loop()
         self.client = XiaomiTVA2Remote(
