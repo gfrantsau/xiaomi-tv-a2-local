@@ -2,7 +2,7 @@ from typing import Final
 
 DOMAIN: Final = "xiaomi_tv_a2_local"
 NAME: Final = "Xiaomi TV A2 Local"
-VERSION: Final = "1.0.13"
+VERSION: Final = "1.0.14"
 
 CONF_ENABLE_IME: Final = "enable_ime"
 CONF_ENABLE_VOICE: Final = "enable_voice"
