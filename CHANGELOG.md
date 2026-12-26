@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 - 2026-12-26
+
+- Treat a successful Android TV Remote pairing acknowledgement as the successful config-flow result.
+- Move the TCP 6466 control connection to normal config-entry setup instead of failing pairing on an immediate control handshake.
+- Match Home Assistant's Android TV Remote config-flow behavior.
+
 ## 1.0.2 - 2026-12-26
 
 - Remove orphaned client certificates before a new initial pairing attempt.
