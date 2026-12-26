@@ -11,7 +11,7 @@ from androidtvremote2 import AndroidTVRemote, CannotConnect, ConnectionClosed, I
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from .certificate import generate_client_certificate
+from .certificate import generate_client_certificate, is_xiaomi_certificate
 from .const import (
     CONF_ENABLE_IME,
     CONF_ENABLE_VOICE,
@@ -59,6 +59,7 @@ class XiaomiTVA2Api:
         self._available = False
         self._lock = asyncio.Lock()
         self._retry_task: asyncio.Task[None] | None = None
+        self._certificate_replaced = False
 
         root = Path(hass.config.path(DOMAIN, "certificates"))
         root.mkdir(parents=True, exist_ok=True)
@@ -66,8 +67,11 @@ class XiaomiTVA2Api:
         self.certfile = root / f"{identity}.pem"
         self.keyfile = root / f"{identity}.key"
 
-        if not self.certfile.is_file() or not self.keyfile.is_file():
+        if not is_xiaomi_certificate(self.certfile, self.keyfile):
             generate_client_certificate(self.certfile, self.keyfile)
+            self._certificate_replaced = True
+        else:
+            self._certificate_replaced = False
 
         loop = asyncio.get_running_loop()
         self.client = XiaomiTVA2Remote(
@@ -115,7 +119,8 @@ class XiaomiTVA2Api:
         return self.client.is_voice_enabled
 
     async def async_setup(self) -> None:
-        await self.client.async_generate_cert_if_missing()
+        if self._certificate_replaced:
+            raise InvalidAuth("The stored client certificate uses the old format and must be re-paired")
         try:
             await asyncio.wait_for(self.client.async_connect(), timeout=5.0)
         except InvalidAuth:
