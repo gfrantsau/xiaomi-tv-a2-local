@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.15 - 2026-12-26
+
+- Persist the real TV MAC address during MiLink setup when Android TV Remote is reachable.
+- Keep the existing MiLink-first setup when the Android TV Remote MAC lookup is unavailable.
+- Clarify initial Android TV Remote connection failures with the exception type and details.
+
 ## 1.0.14 - 2026-12-26
 
 - Add automatic Wake-on-LAN power-on for TVs that are in standby and no longer accept a live remote connection.
