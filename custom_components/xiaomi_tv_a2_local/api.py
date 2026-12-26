@@ -133,6 +133,24 @@ class XiaomiTVA2Api:
         return self.client.is_voice_enabled
 
     async def async_setup(self) -> None:
+        if self.protocol != "milink":
+            try:
+                reader, writer = await asyncio.wait_for(
+                    asyncio.open_connection(self.host, 6091),
+                    timeout=2.0,
+                )
+            except (ConnectionError, OSError, TimeoutError):
+                reader = None
+                writer = None
+            if writer:
+                writer.close()
+                try:
+                    await writer.wait_closed()
+                except OSError:
+                    pass
+                self.protocol = "milink"
+                self.entry.data["protocol"] = "milink"
+
         if self.protocol == "milink":
             self.milink = MiLinkClient(self.host, self._handle_available)
             try:
@@ -279,7 +297,7 @@ class XiaomiTVA2Api:
         if not 0 <= level <= 1:
             raise ValueError("volume must be between 0 and 1")
         if self.protocol == "milink":
-            raise NotImplementedError("MiLink does not report volume level")
+            raise NotImplementedError("MiLink does not report absolute volume")
         info = self.volume_info
         if not info or not info.get("max"):
             raise ConnectionClosed("The TV has not reported volume information")
@@ -288,15 +306,16 @@ class XiaomiTVA2Api:
         delta = target - current
         key = "VOLUME_UP" if delta > 0 else "VOLUME_DOWN"
         for _ in range(abs(delta)):
-            if self.protocol == "milink":
-            if not self.milink:
-                raise ConnectionClosed("MiLink is not connected")
-            await self.milink.async_send_key(key)
-            return
-        self.client.send_key_command(key)
+            self.client.send_key_command(key)
             await asyncio.sleep(0.03)
 
+
     async def async_mute(self, mute: bool) -> None:
+        if self.protocol == "milink":
+            if not self.milink:
+                raise ConnectionClosed("MiLink is not connected")
+            await self.milink.async_send_key("VOLUME_MUTE")
+            return
         info = self.volume_info
         if info and bool(info.get("muted")) == mute:
             return
