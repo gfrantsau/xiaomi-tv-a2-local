@@ -91,7 +91,9 @@ class XiaomiTVA2Api:
         self.client.add_is_on_updated_callback(self._handle_power_state)
         self.client.add_current_app_updated_callback(self._handle_state)
         self.client.add_volume_info_updated_callback(self._handle_volume_info)
-        if self.protocol != "milink":
+        if self.protocol == "milink":
+            self.client.add_is_available_updated_callback(self._handle_telemetry_available)
+        else:
             self.client.add_is_available_updated_callback(self._handle_available)
 
     @property
@@ -639,10 +641,19 @@ class XiaomiTVA2Api:
         self._notify()
 
     @callback
+    def _handle_telemetry_available(self, available: bool) -> None:
+        if self.protocol != "milink":
+            return
+        self._telemetry_connected = available
+        if available:
+            self._start_volume_probe_task()
+        elif self._available:
+            self._start_telemetry_retry_task()
+        self._notify()
+
+    @callback
     def _handle_available(self, available: bool) -> None:
         self._available = available
-        if not available:
-            self._telemetry_connected = False
         self._notify()
 
     @callback
