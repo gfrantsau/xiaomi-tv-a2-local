@@ -71,8 +71,6 @@ class XiaomiTVA2Api:
             self.certfile,
             self.keyfile,
         )
-        if self._certificate_replaced:
-            generate_client_certificate(self.certfile, self.keyfile)
 
         loop = asyncio.get_running_loop()
         self.client = XiaomiTVA2Remote(
@@ -121,7 +119,9 @@ class XiaomiTVA2Api:
 
     async def async_setup(self) -> None:
         if self._certificate_replaced:
-            raise InvalidAuth("The stored client certificate uses the old format and must be re-paired")
+            raise InvalidAuth(
+                "The stored client certificate uses an incompatible format and must be re-paired"
+            )
         try:
             await asyncio.wait_for(self.client.async_connect(), timeout=5.0)
         except InvalidAuth:
