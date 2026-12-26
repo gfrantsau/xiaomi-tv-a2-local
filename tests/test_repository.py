@@ -17,6 +17,7 @@ class RepositoryTests(unittest.TestCase):
     def test_required_files(self) -> None:
         required = {
             "__init__.py",
+            "certificate.py",
             "api.py",
             "button.py",
             "config_flow.py",
@@ -45,7 +46,6 @@ class RepositoryTests(unittest.TestCase):
             CERT_COMMON_NAME,
             generate_client_certificate,
         )
-
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -58,10 +58,8 @@ class RepositoryTests(unittest.TestCase):
             x509.NameOID.COMMON_NAME
         )
         self.assertEqual(common_names[0].value, CERT_COMMON_NAME)
-        self.assertEqual(
-            len(certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName)),
-            0,
-        )
+        with self.assertRaises(x509.ExtensionNotFound):
+            certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName)
         with self.assertRaises(x509.ExtensionNotFound):
             certificate.extensions.get_extension_for_class(x509.BasicConstraints)
 
