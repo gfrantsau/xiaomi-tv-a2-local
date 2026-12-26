@@ -11,8 +11,8 @@ class RepositoryTests(unittest.TestCase):
     def test_manifest(self) -> None:
         manifest = json.loads((INTEGRATION / "manifest.json").read_text())
         self.assertEqual(manifest["domain"], "xiaomi_tv_a2_local")
-        self.assertEqual(manifest["requirements"], ["androidtvremote2>=0.3.3"])
-        self.assertEqual(manifest["version"], "1.0.5")
+        self.assertEqual(manifest["requirements"], ["androidtvremote2>=0.3.3", "cryptography>=42.0"])
+        self.assertEqual(manifest["version"], "1.0.6")
 
     def test_required_files(self) -> None:
         required = {
@@ -38,6 +38,33 @@ class RepositoryTests(unittest.TestCase):
             if path.is_file()
         }
         self.assertTrue(required.issubset(paths))
+
+    def test_xiaomi_certificate_shape(self) -> None:
+        from cryptography import x509
+        from custom_components.xiaomi_tv_a2_local.certificate import (
+            CERT_COMMON_NAME,
+            generate_client_certificate,
+        )
+
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            certfile = Path(tmp) / "client.pem"
+            keyfile = Path(tmp) / "client.key"
+            generate_client_certificate(certfile, keyfile)
+            certificate = x509.load_pem_x509_certificate(certfile.read_bytes())
+
+        common_names = certificate.subject.get_attributes_for_oid(
+            x509.NameOID.COMMON_NAME
+        )
+        self.assertEqual(common_names[0].value, CERT_COMMON_NAME)
+        self.assertEqual(
+            len(certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName)),
+            0,
+        )
+        with self.assertRaises(x509.ExtensionNotFound):
+            certificate.extensions.get_extension_for_class(x509.BasicConstraints)
+
 
 if __name__ == "__main__":
     unittest.main()
