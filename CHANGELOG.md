@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.6 - 2026-12-26
+
+- Replace androidtvremote2's client certificate generator with a Xiaomi-compatible self-signed RSA certificate.
+- Use `CN=atvremote), matching working Android TV Remote clients.
+- Remove SAN and CA basic constraints from the client certificate.
+- Keep the same certificate across discovery, pairing and TCP 6466 control.
+- Add a unit test for the expected certificate shape.
+
 ## 1.0.5 - 2026-12-26
 
 - Use a single persistent client certificate from device discovery through pairing and control.
