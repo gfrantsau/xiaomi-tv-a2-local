@@ -139,8 +139,6 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 await self._api.async_finish_pairing(user_input["pin"].strip())
-                await self._api.async_connect()
-                self._api.disconnect()
             except InvalidAuth:
                 errors["base"] = "invalid_pin"
             except ConnectionClosed:
@@ -148,13 +146,8 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
                     await self._api.async_start_pairing()
                 except (CannotConnect, ConnectionClosed):
                     return self.async_abort(reason="cannot_connect")
-            except (CannotConnect, TimeoutError, OSError) as exc:
-                _LOGGER.exception("Xiaomi TV A2 pairing/control verification failed")
-                self._api.disconnect()
-                errors["base"] = "pairing_failed"
             except Exception:
                 _LOGGER.exception("Unexpected Xiaomi TV A2 pairing error")
-                self._api.disconnect()
                 errors["base"] = "pairing_failed"
             else:
                 if self.source == SOURCE_REAUTH:
