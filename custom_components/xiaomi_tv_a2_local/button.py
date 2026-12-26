@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .api import XiaomiTVA2Api
 from .const import BUTTON_COMMANDS, DOMAIN
@@ -38,3 +40,13 @@ class XiaomiTVA2Button(ButtonEntity):
 
     async def async_press(self) -> None:
         await self.api.async_send_key(self._command)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, self.api.signal, self._async_state_updated)
+        )
+
+    @callback
+    def _async_state_updated(self) -> None:
+        self.async_write_ha_state()
