@@ -15,7 +15,7 @@
   "requirements": [
     "androidtvremote2>=0.3.3"
   ],
-  "version": "1.0.18",
+  "version": "1.0.19",
   "zeroconf": [
     {
       "type": "_androidtvremote2._tcp.local."
