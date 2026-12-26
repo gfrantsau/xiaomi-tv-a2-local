@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-CERT_COMMON_NAME = "Home Assistant - Xiaomi TV A2 Local"
+CERT_COMMON_NAME = "Mi Remote"
 CERT_VALIDITY_DAYS = 3650
 
 
