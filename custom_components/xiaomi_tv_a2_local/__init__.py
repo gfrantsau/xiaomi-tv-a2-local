@@ -21,7 +21,7 @@ try:
 except PackageNotFoundError:
     ANDROIDTVREMOTE2_VERSION = "unknown"
 
-CONFIG_SCHEMA = cv.config_entry_only_config_schema
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [
     Platform.MEDIA_PLAYER,
