@@ -32,12 +32,13 @@ class XiaomiTVA2Api:
         self.certfile = root / f"{identity}.pem"
         self.keyfile = root / f"{identity}.key"
 
+        loop = asyncio.get_running_loop()
         self.client = AndroidTVRemote(
             client_name="Home Assistant - Xiaomi TV A2 Local",
             certfile=str(self.certfile),
             keyfile=str(self.keyfile),
             host=self.host,
-            loop=hass.loop,
+            loop=loop,
             enable_ime=entry.options.get(CONF_ENABLE_IME, DEFAULT_ENABLE_IME),
             enable_voice=entry.options.get(CONF_ENABLE_VOICE, DEFAULT_ENABLE_VOICE),
         )
