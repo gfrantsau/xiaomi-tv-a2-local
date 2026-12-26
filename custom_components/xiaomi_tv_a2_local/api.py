@@ -11,7 +11,7 @@ from androidtvremote2 import AndroidTVRemote, CannotConnect, ConnectionClosed, I
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from .certificate import generate_client_certificate, is_xiaomi_certificate
+from .certificate import is_xiaomi_certificate
 from .const import (
     CONF_ENABLE_IME,
     CONF_ENABLE_VOICE,
