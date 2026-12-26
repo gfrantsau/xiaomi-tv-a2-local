@@ -23,3 +23,5 @@ jobs:
           python -m json.tool custom_components/xiaomi_tv_a2_local/strings.json > /dev/null
           python -m json.tool custom_components/xiaomi_tv_a2_local/translations/en.json > /dev/null
           python -m json.tool hacs.json > /dev/null
+      - name: Hassfest
+        uses: home-assistant/actions/hassfest@master
