@@ -61,7 +61,11 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._keyfile.unlink(missing_ok=True)
 
         if not self._certfile.is_file() or not self._keyfile.is_file():
-            generate_client_certificate(self._certfile, self._keyfile)
+            generate_client_certificate(
+                self._certfile,
+                self._keyfile,
+                self._client_name(),
+            )
 
         loop = asyncio.get_running_loop()
         self._api = XiaomiTVA2Remote(
