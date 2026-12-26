@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 - 2026-12-26
+
+- Pin the Xiaomi A2 Android TV Remote TLS transport to TLS 1.2, matching the TV's local remote service.
+- Use the Xiaomi-compatible client for probing and pairing.
+- Verify the local control channel on TCP 6466 immediately after successful pairing.
+- Replace unhandled pairing exceptions with an actionable Home Assistant config-flow error.
+
 ## 1.0.0 - 2026-12-26
 
 Initial public release.
