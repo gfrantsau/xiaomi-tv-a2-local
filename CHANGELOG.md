@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.12 - 2026-12-26
+
+- Stop rejecting an existing paired certificate based on a local certificate-shape heuristic; the TV remains the authority for TLS identity validation.
+- Add a plain TCP 6466 preflight before each Android TV Remote TLS connection.
+- Retry initial Android TV Remote authentication failures briefly to tolerate Xiaomi Remote Service startup and certificate propagation.
+- Keep MiLink on TCP 6091 as the preferred protocol when available.
+
 ## 1.0.11 - 2026-12-26
 
 - Add automatic MiLink detection on TCP 6091 for Xiaomi TVs.
