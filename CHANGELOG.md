@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.10 - 2026-12-26
+
+- Match the proven Xiaomi Android TV Remote client identity: `clientName = "Mi Remote"`.
+- Use the same `CN=Mi Remote` value in the persistent client certificate.
+- Keep the pairing request client name and certificate identity identical.
+
 ## 1.0.9 - 2026-12-26
 
 - Match the X.509 client certificate common name to the Android TV Remote pairing client name.
