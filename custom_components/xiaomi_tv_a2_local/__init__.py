@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from androidtvremote2 import InvalidAuth
+import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -10,6 +11,8 @@ from homeassistant.helpers import config_validation as cv
 from .api import XiaomiTVA2Api
 from .const import DOMAIN
 from .services import async_setup_services
+
+_LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema
 
@@ -30,7 +33,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await api.async_setup()
     except InvalidAuth as exc:
+        _LOGGER.warning("Xiaomi TV A2 authentication failed during setup for %s", entry.title)
         raise ConfigEntryAuthFailed("The TV rejected the saved pairing") from exc
+    except Exception:
+        _LOGGER.exception("Unexpected Xiaomi TV A2 setup error for %s", entry.title)
+        raise
 
     hass.data[DOMAIN][entry.entry_id] = api
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
