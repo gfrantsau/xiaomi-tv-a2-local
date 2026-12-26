@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 - 2026-12-26
+
+- Remove orphaned client certificates before a new initial pairing attempt.
+
 ## 1.0.1 - 2026-12-26
 
 - Pin the Xiaomi A2 Android TV Remote TLS transport to TLS 1.2, matching the TV's local remote service.
