@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-from androidtvremote2 import XiaomiTVA2Remote, CannotConnect, ConnectionClosed, InvalidAuth
+from androidtvremote2 import CannotConnect, ConnectionClosed, InvalidAuth
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
@@ -20,6 +21,8 @@ from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .api import XiaomiTVA2Remote
+
+_LOGGER = logging.getLogger(__name__)
 
 from .const import (
     CONF_ENABLE_IME,
@@ -36,7 +39,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
     _host: str
     _name: str
     _mac: str
-    _api: AndroidTVRemote
+    _api: XiaomiTVA2Remote
     _certfile: Path
     _keyfile: Path
 
@@ -59,7 +62,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _probe(self, host: str) -> tuple[str, str]:
         certfile, keyfile = self._probe_paths(host)
         loop = asyncio.get_running_loop()
-        remote = AndroidTVRemote(
+        remote = XiaomiTVA2Remote(
             client_name=self._client_name(),
             certfile=str(certfile),
             keyfile=str(keyfile),
@@ -89,7 +92,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._keyfile.unlink(missing_ok=True)
 
         loop = asyncio.get_running_loop()
-        self._api = AndroidTVRemote(
+        self._api = XiaomiTVA2Remote(
             client_name=self._client_name(),
             certfile=str(self._certfile),
             keyfile=str(self._keyfile),
@@ -105,7 +108,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._certfile.unlink(missing_ok=True)
             self._keyfile.unlink(missing_ok=True)
             loop = asyncio.get_running_loop()
-            self._api = AndroidTVRemote(
+            self._api = XiaomiTVA2Remote(
                 client_name=self._client_name(),
                 certfile=str(self._certfile),
                 keyfile=str(self._keyfile),
@@ -136,6 +139,8 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 await self._api.async_finish_pairing(user_input["pin"].strip())
+                await self._api.async_connect()
+                self._api.disconnect()
             except InvalidAuth:
                 errors["base"] = "invalid_pin"
             except ConnectionClosed:
@@ -143,6 +148,14 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
                     await self._api.async_start_pairing()
                 except (CannotConnect, ConnectionClosed):
                     return self.async_abort(reason="cannot_connect")
+            except (CannotConnect, TimeoutError, OSError) as exc:
+                _LOGGER.exception("Xiaomi TV A2 pairing/control verification failed")
+                self._api.disconnect()
+                errors["base"] = "pairing_failed"
+            except Exception:
+                _LOGGER.exception("Unexpected Xiaomi TV A2 pairing error")
+                self._api.disconnect()
+                errors["base"] = "pairing_failed"
             else:
                 if self.source == SOURCE_REAUTH:
                     return self.async_update_reload_and_abort(self._get_reauth_entry())
