@@ -89,8 +89,11 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             try:
                 await self._prepare_pairing()
                 return await self.async_step_pair()
-            except (CannotConnect, ConnectionClosed):
+            except (CannotConnect, ConnectionClosed, InvalidAuth):
                 errors["base"] = "cannot_connect"
+            except Exception:
+                _LOGGER.exception("Unexpected Xiaomi TV A2 setup error in user step")
+                errors["base"] = "pairing_failed"
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({vol.Required(CONF_HOST): str}),
@@ -153,8 +156,11 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             try:
                 await self._prepare_pairing()
                 return await self.async_step_pair()
-            except (CannotConnect, ConnectionClosed):
+            except (CannotConnect, ConnectionClosed, InvalidAuth):
                 return self.async_abort(reason="cannot_connect")
+            except Exception:
+                _LOGGER.exception("Unexpected Xiaomi TV A2 setup error in zeroconf confirmation")
+                return self.async_abort(reason="pairing_failed")
         return self.async_show_form(
             step_id="zeroconf_confirm",
             description_placeholders={"name": self._name},
@@ -172,8 +178,11 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             try:
                 await self._prepare_pairing(reset_certificate=True)
                 return await self.async_step_pair()
-            except (CannotConnect, ConnectionClosed):
+            except (CannotConnect, ConnectionClosed, InvalidAuth):
                 return self.async_abort(reason="cannot_connect")
+            except Exception:
+                _LOGGER.exception("Unexpected Xiaomi TV A2 setup error in reauth confirmation")
+                return self.async_abort(reason="pairing_failed")
         return self.async_show_form(
             step_id="reauth_confirm",
             description_placeholders={"name": self._name},
@@ -186,8 +195,11 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             try:
                 await self._prepare_pairing()
                 return await self.async_step_pair()
-            except (CannotConnect, ConnectionClosed):
+            except (CannotConnect, ConnectionClosed, InvalidAuth):
                 return self.async_abort(reason="cannot_connect")
+            except Exception:
+                _LOGGER.exception("Unexpected Xiaomi TV A2 setup error in reconfigure")
+                return self.async_abort(reason="pairing_failed")
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema({vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}),
