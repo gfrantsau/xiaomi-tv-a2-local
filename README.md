@@ -1,8 +1,8 @@
 # Xiaomi TV A2 Local for Home Assistant
 
-A native Home Assistant custom integration for Xiaomi TV A2 televisions using the Android TV Remote v2 protocol over the local network.
+A native Home Assistant custom integration for Xiaomi TV A2 televisions using Xiaomi's local MiLink protocol when available, with Android TV Remote v2 as the fallback.
 
-The integration is deliberately independent of Xiaomi Cloud, Mi Home and ADB. Home Assistant connects directly to the TV on the LAN, performs the Android TV Remote pairing once, stores the client certificate locally, and keeps a persistent local control session.
+The integration is deliberately independent of Xiaomi Cloud, Mi Home and ADB. Home Assistant connects directly to the TV on the LAN. It prefers MiLink on TCP 6091, which requires no pairing, and falls back to Android TV Remote v2 with a persistent local client certificate when MiLink is unavailable.
 
 Xiaomi TV A2 units can identify themselves to Android TV services as "MiTV-MOOQ1" (platform "tarzan"). This is the internal platform identifier and does not change the integration's Xiaomi TV A2 target.
 
@@ -27,13 +27,12 @@ Text input is available through the integration service when the Android TV inpu
 
 ## Local-only architecture
 
-Android TV Remote v2 uses TLS on the local network. Pairing is performed against the TV's Android TV Remote Service, and the long-lived control connection uses the same local protocol.
+The integration uses two local protocols:
 
-The integration uses:
-
-- TCP 6467 for pairing
-- TCP 6466 for the persistent control session
-- the Android TV Remote v2 TLS stack from androidtvremote2, restricted to TLS 1.2 for Xiaomi TVs
+- TCP 6091 for Xiaomi MiLink when the service is available; no pairing is required
+- TCP 6467 for Android TV Remote pairing when MiLink is unavailable
+- TCP 6466 for the Android TV Remote persistent control session
+- TLS 1.2 for the Android TV Remote path, matching Xiaomi's local remote service
 - mDNS service discovery through the Home Assistant zeroconf integration
 
 No inbound server is opened by this integration.
@@ -70,7 +69,7 @@ Enter the TV's local IP address.
 
 The TV will display an Android TV Remote pairing dialog and a six-character pairing code. Approve the request on the TV and enter the code in Home Assistant.
 
-During discovery and pairing, the integration creates one persistent client certificate for the TV and keeps that exact identity for the later control connection. The certificate is retained under the Home Assistant configuration directory. The integration also performs an immediate TCP 6466 control-channel verification before creating the final config entry. The TV can be controlled again after Home Assistant restarts without repeating the pairing process.
+When MiLink is available, setup finishes without pairing. Otherwise the integration creates one persistent client certificate for the TV and keeps that identity for the later Android TV Remote control connection. The certificate is retained under the Home Assistant configuration directory. The TV can be controlled again after Home Assistant restarts without repeating the pairing process.
 
 The integration also listens for _androidtvremote2._tcp.local. and can discover TVs automatically when the TV advertises the service.
 
