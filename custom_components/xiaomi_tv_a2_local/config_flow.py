@@ -51,7 +51,6 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _paths(self, host: str) -> tuple[Path, Path]:
         root = Path(self.hass.config.path(DOMAIN, "certificates"))
-        root.mkdir(parents=True, exist_ok=True)
         identity = hashlib.sha256(host.encode()).hexdigest()[:16]
         return root / f"{identity}.pem", root / f"{identity}.key"
 
@@ -74,11 +73,16 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _prepare_pairing(self, *, reset_certificate: bool = False) -> None:
         self._certfile, self._keyfile = self._paths(self._host)
         if reset_certificate or self.source not in {SOURCE_REAUTH, SOURCE_RECONFIGURE}:
-            self._certfile.unlink(missing_ok=True)
-            self._keyfile.unlink(missing_ok=True)
+            await self.hass.async_add_executor_job(self._certfile.unlink, True)
+            await self.hass.async_add_executor_job(self._keyfile.unlink, True)
 
-        if not self._certfile.is_file() or not self._keyfile.is_file():
-            generate_client_certificate(
+        cert_exists, key_exists = await asyncio.gather(
+            self.hass.async_add_executor_job(self._certfile.is_file),
+            self.hass.async_add_executor_job(self._keyfile.is_file),
+        )
+        if not cert_exists or not key_exists:
+            await self.hass.async_add_executor_job(
+                generate_client_certificate,
                 self._certfile,
                 self._keyfile,
                 self._client_name(),
