@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.8 - 2026-12-26
+
+- Fix the legacy certificate migration path that caused every existing entry with the old certificate format to remain `Not loaded`.
+- Do not silently replace a stored paired certificate during normal entry setup.
+- Let Home Assistant start the standard re-authentication flow when the stored certificate format is incompatible.
+- Generate the new Xiaomi-compatible certificate only from the re-auth/pairing flow.
+
 ## 1.0.7 - 2026-12-26
 
 - Pin `androidtvremote2` to exactly 0.3.3, matching Home Assistant 2026.12.2.
