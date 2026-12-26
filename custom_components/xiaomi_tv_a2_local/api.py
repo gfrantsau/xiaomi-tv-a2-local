@@ -11,7 +11,6 @@ from androidtvremote2 import AndroidTVRemote, CannotConnect, ConnectionClosed, I
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from .certificate import is_xiaomi_certificate
 from .milink import MiLinkClient
 from .const import (
     CONF_ENABLE_IME,
@@ -60,7 +59,6 @@ class XiaomiTVA2Api:
         self._available = False
         self._lock = asyncio.Lock()
         self._retry_task: asyncio.Task[None] | None = None
-        self._certificate_replaced = False
 
         root = Path(hass.config.path(DOMAIN, "certificates"))
         root.mkdir(parents=True, exist_ok=True)
@@ -71,11 +69,6 @@ class XiaomiTVA2Api:
         self.protocol = entry.data.get("protocol", "androidtv_remote")
         self.milink: MiLinkClient | None = None
         self.client_name = "Mi Remote"
-        self._certificate_replaced = not is_xiaomi_certificate(
-            self.certfile,
-            self.keyfile,
-            self.client_name,
-        )
 
         loop = asyncio.get_running_loop()
         self.client = XiaomiTVA2Remote(
@@ -163,27 +156,59 @@ class XiaomiTVA2Api:
                 raise CannotConnect(f"MiLink connection failed: {exc}") from exc
             return
 
-        if self._certificate_replaced:
-            raise InvalidAuth(
-                "The stored client certificate uses an incompatible format and must be re-paired"
-            )
+        for attempt in range(3):
+            try:
+                await self._probe_remote_port()
+                await asyncio.wait_for(self.client.async_connect(), timeout=5.0)
+            except InvalidAuth:
+                if attempt < 2:
+                    delay = 1.0 + attempt
+                    _LOGGER.warning(
+                        "Xiaomi TV A2 Android TV Remote rejected the saved TLS identity "
+                        "on attempt %s/3 for %s; retrying in %.1f seconds",
+                        attempt + 1,
+                        self.host,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                raise
+            except (CannotConnect, ConnectionClosed, TimeoutError) as exc:
+                self._available = False
+                _LOGGER.warning(
+                    "Initial Xiaomi TV A2 Android TV Remote connection failed for %s: %s. "
+                    "The integration will keep retrying in the background.",
+                    self.host,
+                    exc,
+                )
+                self._start_retry_task()
+                return
+            else:
+                self._available = True
+                self.client.keep_reconnecting(self._handle_reauth)
+                self._notify()
+                return
+
+    async def _probe_remote_port(self) -> None:
         try:
-            await asyncio.wait_for(self.client.async_connect(), timeout=5.0)
-        except InvalidAuth:
-            raise
-        except (CannotConnect, ConnectionClosed, TimeoutError) as exc:
-            self._available = False
-            _LOGGER.warning(
-                "Initial Xiaomi TV A2 Android TV Remote connection failed for %s: %s. "
-                "The integration will keep retrying in the background.",
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(self.host, 6466),
+                timeout=2.0,
+            )
+        except (ConnectionError, OSError, TimeoutError) as exc:
+            _LOGGER.debug(
+                "Xiaomi TV A2 TCP 6466 preflight failed for %s: %s",
                 self.host,
                 exc,
             )
-            self._start_retry_task()
-        else:
-            self._available = True
-            self.client.keep_reconnecting(self._handle_reauth)
-            self._notify()
+            return
+
+        writer.close()
+        try:
+            await writer.wait_closed()
+        except OSError:
+            pass
+        del reader
 
 
     def _start_retry_task(self) -> None:
