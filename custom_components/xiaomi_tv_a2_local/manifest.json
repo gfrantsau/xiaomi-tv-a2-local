@@ -8,8 +8,8 @@
   "integration_type": "device",
   "iot_class": "local_push",
   "loggers": ["androidtvremote2"],
-  "requirements": ["androidtvremote2>=0.3.3"],
-  "version": "1.0.5",
+  "requirements": ["androidtvremote2>=0.3.3", "cryptography>=42.0"],
+  "version": "1.0.6",
   "zeroconf": [
     {
       "type": "_androidtvremote2._tcp.local."
