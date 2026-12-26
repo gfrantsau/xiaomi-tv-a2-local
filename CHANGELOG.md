@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4 - 2026-12-26
+
+- Return to the upstream androidtvremote2 TLS implementation instead of the speculative custom TLS override.
+- Align pairing behavior with the current Home Assistant Android TV Remote flow.
+- A successful pairing no longer depends on an immediate TCP 6466 control handshake.
+- If the control channel is temporarily unavailable after pairing, the config entry is created and the integration retries in the background.
+
 ## 1.0.3 - 2026-12-26
 
 - Treat a successful Android TV Remote pairing acknowledgement as the successful config-flow result.
