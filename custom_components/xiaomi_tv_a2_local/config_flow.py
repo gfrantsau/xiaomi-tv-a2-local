@@ -113,15 +113,54 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._host = user_input[CONF_HOST].strip()
             try:
                 if await self._has_milink():
-                    await self.async_set_unique_id(f"milink-{self._host}")
+                    name = "Xiaomi TV A2"
+                    mac = self._host
+
+                    try:
+                        self._certfile, self._keyfile = self._paths(self._host)
+                        cert_exists, key_exists = await asyncio.gather(
+                            self.hass.async_add_executor_job(self._certfile.is_file),
+                            self.hass.async_add_executor_job(self._keyfile.is_file),
+                        )
+                        if not cert_exists or not key_exists:
+                            await self.hass.async_add_executor_job(
+                                generate_client_certificate,
+                                self._certfile,
+                                self._keyfile,
+                                self._client_name(),
+                            )
+
+                        loop = asyncio.get_running_loop()
+                        api = XiaomiTVA2Remote(
+                            client_name=self._client_name(),
+                            certfile=str(self._certfile),
+                            keyfile=str(self._keyfile),
+                            host=self._host,
+                            loop=loop,
+                            enable_ime=False,
+                        )
+                        name, raw_mac = await api.async_get_name_and_mac()
+                        mac = format_mac(raw_mac) or raw_mac
+                    except (CannotConnect, ConnectionClosed, InvalidAuth, OSError):
+                        _LOGGER.debug(
+                            "Could not read the Xiaomi TV MAC from Android TV Remote "
+                            "during MiLink setup for %s; continuing without it",
+                            self._host,
+                        )
+
+                    if mac != self._host:
+                        await self.async_set_unique_id(mac)
+                    else:
+                        await self.async_set_unique_id(f"milink-{self._host}")
+
                     self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
-                    self._name = "Xiaomi TV A2"
+                    self._name = name or "Xiaomi TV A2"
                     return self.async_create_entry(
                         title=self._name,
                         data={
                             CONF_HOST: self._host,
                             CONF_NAME: self._name,
-                            CONF_MAC: self._host,
+                            CONF_MAC: mac,
                             "protocol": "milink",
                         },
                     )
