@@ -67,11 +67,12 @@ class XiaomiTVA2Api:
         self.certfile = root / f"{identity}.pem"
         self.keyfile = root / f"{identity}.key"
 
-        if not is_xiaomi_certificate(self.certfile, self.keyfile):
+        self._certificate_replaced = not is_xiaomi_certificate(
+            self.certfile,
+            self.keyfile,
+        )
+        if self._certificate_replaced:
             generate_client_certificate(self.certfile, self.keyfile)
-            self._certificate_replaced = True
-        else:
-            self._certificate_replaced = False
 
         loop = asyncio.get_running_loop()
         self.client = XiaomiTVA2Remote(
