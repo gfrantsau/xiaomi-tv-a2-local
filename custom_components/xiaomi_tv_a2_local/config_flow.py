@@ -46,7 +46,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     def _client_name() -> str:
-        return "Home Assistant - Xiaomi TV A2 Local"
+        return "Mi Remote"
 
     def _paths(self, host: str) -> tuple[Path, Path]:
         root = Path(self.hass.config.path(DOMAIN, "certificates"))
