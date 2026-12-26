@@ -24,6 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 
 from .api import XiaomiTVA2Remote
 from .certificate import generate_client_certificate
+from .milink import MILINK_PORT
 
 from .const import (
     CONF_ENABLE_IME,
@@ -53,6 +54,22 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
         root.mkdir(parents=True, exist_ok=True)
         identity = hashlib.sha256(host.encode()).hexdigest()[:16]
         return root / f"{identity}.pem", root / f"{identity}.key"
+
+
+    async def _has_milink(self) -> bool:
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(self._host, MILINK_PORT),
+                timeout=2.0,
+            )
+        except (ConnectionError, OSError, TimeoutError):
+            return False
+        writer.close()
+        try:
+            await writer.wait_closed()
+        except OSError:
+            pass
+        return True
 
     async def _prepare_pairing(self, *, reset_certificate: bool = False) -> None:
         self._certfile, self._keyfile = self._paths(self._host)
@@ -91,6 +108,19 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             self._host = user_input[CONF_HOST].strip()
             try:
+                if await self._has_milink():
+                    await self.async_set_unique_id(f"milink-{self._host}")
+                    self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
+                    self._name = "Xiaomi TV A2"
+                    return self.async_create_entry(
+                        title=self._name,
+                        data={
+                            CONF_HOST: self._host,
+                            CONF_NAME: self._name,
+                            CONF_MAC: self._host,
+                            "protocol": "milink",
+                        },
+                    )
                 await self._prepare_pairing()
                 return await self.async_step_pair()
             except (CannotConnect, ConnectionClosed, InvalidAuth):
@@ -130,7 +160,12 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 return self.async_create_entry(
                     title=self._name or "Xiaomi TV A2",
-                    data={CONF_HOST: self._host, CONF_NAME: self._name, CONF_MAC: self._mac},
+                    data={
+                        CONF_HOST: self._host,
+                        CONF_NAME: self._name,
+                        CONF_MAC: self._mac,
+                        "protocol": "androidtv_remote",
+                    },
                 )
 
         return self.async_show_form(
