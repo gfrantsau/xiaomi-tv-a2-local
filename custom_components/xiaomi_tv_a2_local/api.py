@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import ssl
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -19,30 +19,7 @@ from .const import (
 )
 
 
-class XiaomiTVA2Remote(AndroidTVRemote):
-    """Android TV Remote client with Xiaomi-compatible TLS 1.2."""
-
-    async def _create_ssl_context(self) -> ssl.SSLContext:
-        if self._ssl_context:
-            return self._ssl_context
-
-        def load_context() -> ssl.SSLContext:
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-            context.minimum_version = ssl.TLSVersion.TLSv1_2
-            context.maximum_version = ssl.TLSVersion.TLSv1_2
-            context.check_hostname = False
-            context.verify_mode = ssl.CERT_NONE
-            context.load_cert_chain(self._certfile, self._keyfile)
-            return context
-
-        try:
-            self._ssl_context = await asyncio.get_running_loop().run_in_executor(
-                None,
-                load_context,
-            )
-        except FileNotFoundError as exc:
-            raise InvalidAuth from exc
-        return self._ssl_context
+_LOGGER = logging.getLogger(__name__)
 
 
 class XiaomiTVA2Api:
@@ -53,6 +30,7 @@ class XiaomiTVA2Api:
         self.mac = entry.data["mac"]
         self._available = False
         self._lock = asyncio.Lock()
+        self._retry_task: asyncio.Task[None] | None = None
 
         root = Path(hass.config.path(DOMAIN, "certificates"))
         root.mkdir(parents=True, exist_ok=True)
@@ -61,7 +39,7 @@ class XiaomiTVA2Api:
         self.keyfile = root / f"{identity}.key"
 
         loop = asyncio.get_running_loop()
-        self.client = XiaomiTVA2Remote(
+        self.client = AndroidTVRemote(
             client_name="Home Assistant - Xiaomi TV A2 Local",
             certfile=str(self.certfile),
             keyfile=str(self.keyfile),
@@ -108,26 +86,71 @@ class XiaomiTVA2Api:
     async def async_setup(self) -> None:
         await self.client.async_generate_cert_if_missing()
         try:
-            await self.client.async_connect()
+            await asyncio.wait_for(self.client.async_connect(), timeout=5.0)
         except InvalidAuth:
             raise
-        except (CannotConnect, ConnectionClosed):
+        except (CannotConnect, ConnectionClosed, TimeoutError) as exc:
             self._available = False
-            raise
-        self._available = True
-        self.client.keep_reconnecting(self._handle_reauth)
-        self._notify()
+            _LOGGER.warning(
+                "Initial Xiaomi TV A2 control connection failed for %s: %s. "
+                "The integration will keep retrying in the background.",
+                self.host,
+                exc,
+            )
+            self._start_retry_task()
+        else:
+            self._available = True
+            self.client.keep_reconnecting(self._handle_reauth)
+            self._notify()
+
+    def _start_retry_task(self) -> None:
+        if self._retry_task and not self._retry_task.done():
+            return
+        self._retry_task = self.hass.async_create_task(
+            self._async_retry_connection()
+        )
+
+    async def _async_retry_connection(self) -> None:
+        while not self._available:
+            await asyncio.sleep(5)
+            try:
+                async with self._lock:
+                    await asyncio.wait_for(self.client.async_connect(), timeout=5.0)
+                self._available = True
+                self.client.keep_reconnecting(self._handle_reauth)
+                _LOGGER.info("Connected to Xiaomi TV A2 at %s", self.host)
+                self._notify()
+                return
+            except InvalidAuth:
+                _LOGGER.error(
+                    "Xiaomi TV A2 at %s rejected the saved pairing identity",
+                    self.host,
+                )
+                self.entry.async_start_reauth(self.hass)
+                return
+            except (CannotConnect, ConnectionClosed, TimeoutError) as exc:
+                _LOGGER.debug(
+                    "Retrying Xiaomi TV A2 control connection at %s after failure: %s",
+                    self.host,
+                    exc,
+                )
 
     async def async_unload(self) -> None:
+        if self._retry_task:
+            self._retry_task.cancel()
+            self._retry_task = None
         async with self._lock:
             self.client.disconnect()
             self._available = False
         self._notify()
 
     async def async_reconnect(self) -> None:
+        if self._retry_task:
+            self._retry_task.cancel()
+            self._retry_task = None
         async with self._lock:
             self.client.disconnect()
-            await self.client.async_connect()
+            await asyncio.wait_for(self.client.async_connect(), timeout=5.0)
             self._available = True
             self.client.keep_reconnecting(self._handle_reauth)
         self._notify()
