@@ -37,7 +37,7 @@ class XiaomiTVA2Remote(RemoteEntity):
 
     @property
     def available(self) -> bool:
-        return self.api.available
+        return self.api.available or self.api.can_wake
 
     @property
     def current_activity(self) -> str | None:
@@ -65,8 +65,7 @@ class XiaomiTVA2Remote(RemoteEntity):
             await self.api.async_launch_app(activity)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        if self.api.is_on is not False:
-            await self.api.async_send_key("POWER")
+        await self.api.async_turn_off()
 
     async def async_send_command(self, command: Iterable[str], **kwargs: Any) -> None:
         repeats = max(1, int(kwargs.get("num_repeats", 1)))
