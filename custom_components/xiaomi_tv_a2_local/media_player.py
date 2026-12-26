@@ -96,8 +96,7 @@ class XiaomiTVA2MediaPlayer(MediaPlayerEntity):
         }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if self.api.is_on is not True:
-            await self.api.async_send_key("POWER")
+        await self.api.async_turn_on()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         if self.api.is_on is not False:
