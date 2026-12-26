@@ -67,7 +67,7 @@ class XiaomiTVA2Api:
         self.certfile = root / f"{identity}.pem"
         self.keyfile = root / f"{identity}.key"
 
-        self.client_name = "Home Assistant - Xiaomi TV A2 Local"
+        self.client_name = "Mi Remote"
         self._certificate_replaced = not is_xiaomi_certificate(
             self.certfile,
             self.keyfile,
