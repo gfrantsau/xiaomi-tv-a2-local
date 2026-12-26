@@ -39,3 +39,35 @@ def generate_client_certificate(certfile: Path, keyfile: Path) -> None:
             serialization.NoEncryption(),
         )
     )
+
+
+def is_xiaomi_certificate(certfile: Path, keyfile: Path) -> bool:
+    if not certfile.is_file() or not keyfile.is_file():
+        return False
+
+    try:
+        certificate = x509.load_pem_x509_certificate(certfile.read_bytes())
+        common_names = certificate.subject.get_attributes_for_oid(
+            NameOID.COMMON_NAME
+        )
+        if len(common_names) != 1 or common_names[0].value != CERT_COMMON_NAME:
+            return False
+
+        for extension_type in (
+            x509.SubjectAlternativeName,
+            x509.BasicConstraints,
+        ):
+            try:
+                certificate.extensions.get_extension_for_class(extension_type)
+            except x509.ExtensionNotFound:
+                continue
+            return False
+
+        private_key = serialization.load_pem_private_key(
+            keyfile.read_bytes(),
+            password=None,
+        )
+        public_key = certificate.public_key()
+        return public_key.public_numbers() == private_key.public_key().public_numbers()
+    except Exception:
+        return False
