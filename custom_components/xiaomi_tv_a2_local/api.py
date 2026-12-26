@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import re
+import socket
 import ssl
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .milink import MiLinkClient
+from .certificate import generate_client_certificate
 from .const import (
     CONF_ENABLE_IME,
     CONF_ENABLE_VOICE,
@@ -125,7 +128,117 @@ class XiaomiTVA2Api:
             return False
         return self.client.is_voice_enabled
 
+    @staticmethod
+    def _normalize_mac(mac: str | None) -> str | None:
+        if not mac:
+            return None
+        value = re.sub(r"[^0-9A-Fa-f]", "", str(mac))
+        if len(value) != 12:
+            return None
+        return ":".join(value[i:i + 2] for i in range(0, 12, 2)).upper()
+
+    async def _refresh_mac(self) -> None:
+        if self._normalize_mac(self.mac):
+            return
+        try:
+            cert_exists, key_exists = await asyncio.gather(
+                self.hass.async_add_executor_job(self.certfile.is_file),
+                self.hass.async_add_executor_job(self.keyfile.is_file),
+            )
+            if not cert_exists or not key_exists:
+                await self.hass.async_add_executor_job(
+                    generate_client_certificate,
+                    self.certfile,
+                    self.keyfile,
+                    self.client_name,
+                )
+            _, raw_mac = await self.client.async_get_name_and_mac()
+        except (CannotConnect, ConnectionClosed, InvalidAuth, OSError):
+            return
+
+        mac = self._normalize_mac(raw_mac)
+        if not mac:
+            return
+
+        self.mac = mac
+        self.hass.config_entries.async_update_entry(
+            self.entry,
+            data={**self.entry.data, "mac": mac},
+        )
+
+    async def _send_wake_on_lan(self) -> bool:
+        mac = self._normalize_mac(self.mac)
+        if not mac:
+            return False
+
+        await self.hass.async_add_executor_job(
+            self._send_wake_on_lan_sync,
+            mac,
+        )
+        return True
+
+    @staticmethod
+    def _send_wake_on_lan_sync(mac: str) -> None:
+        mac_bytes = bytes.fromhex(mac.replace(":", ""))
+        packet = b"\xff" * 6 + mac_bytes * 16
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            sock.sendto(packet, ("255.255.255.255", 9))
+
+    async def async_turn_on(self) -> None:
+        if self.is_on is True:
+            return
+
+        if self._available:
+            await self.async_send_key("POWER")
+            return
+
+        await self._refresh_mac()
+        if not await self._send_wake_on_lan():
+            raise ConnectionClosed(
+                "The TV is offline and no Wake-on-LAN MAC address is available"
+            )
+
+        self._start_wake_retry_task()
+
+    def _start_wake_retry_task(self) -> None:
+        if self._retry_task and not self._retry_task.done():
+            self._retry_task.cancel()
+        self._retry_task = self.hass.async_create_task(
+            self._async_wake_retry_connection()
+        )
+
+    async def _async_wake_retry_connection(self) -> None:
+        deadline = asyncio.get_running_loop().time() + 30
+        while asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(2)
+            if self._available:
+                self._notify()
+                return
+            try:
+                async with self._lock:
+                    if self.protocol == "milink":
+                        if self.milink:
+                            await self.milink.async_disconnect()
+                        self.milink = MiLinkClient(
+                            self.host,
+                            self._handle_available,
+                        )
+                        await self.milink.async_connect()
+                    else:
+                        await asyncio.wait_for(
+                            self.client.async_connect(),
+                            timeout=5.0,
+                        )
+                self._available = True
+                self._notify()
+                return
+            except (CannotConnect, ConnectionClosed, TimeoutError, OSError):
+                continue
+
     async def async_setup(self) -> None:
+        await self._refresh_mac()
+
         if self.protocol != "milink":
             try:
                 reader, writer = await asyncio.wait_for(
