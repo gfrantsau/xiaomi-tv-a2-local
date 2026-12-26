@@ -33,7 +33,7 @@ The integration uses:
 
 - TCP 6467 for pairing
 - TCP 6466 for the persistent control session
-- the standard TLS implementation from androidtvremote2
+- the Android TV Remote v2 TLS stack from androidtvremote2, restricted to TLS 1.2 for Xiaomi TVs
 - mDNS service discovery through the Home Assistant zeroconf integration
 
 No inbound server is opened by this integration.
@@ -70,7 +70,7 @@ Enter the TV's local IP address.
 
 The TV will display an Android TV Remote pairing dialog and a six-character pairing code. Approve the request on the TV and enter the code in Home Assistant.
 
-After pairing, the certificate is retained under the Home Assistant configuration directory. The integration also performs an immediate TCP 6466 control-channel verification before creating the final config entry. The TV can be controlled again after Home Assistant restarts without repeating the pairing process.
+During discovery and pairing, the integration creates one persistent client certificate for the TV and keeps that exact identity for the later control connection. The certificate is retained under the Home Assistant configuration directory. The integration also performs an immediate TCP 6466 control-channel verification before creating the final config entry. The TV can be controlled again after Home Assistant restarts without repeating the pairing process.
 
 The integration also listens for _androidtvremote2._tcp.local. and can discover TVs automatically when the TV advertises the service.
 
