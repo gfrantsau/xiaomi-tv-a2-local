@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 - 2026-12-26
+
+- Use a single persistent client certificate from device discovery through pairing and control.
+- Remove the temporary certificate probe that created a second TLS identity before pairing.
+- Discover the TV name and MAC with the same client identity that is subsequently paired.
+- Keep Xiaomi-compatible TLS 1.2 on both pairing and control connections.
+
 ## 1.0.4 - 2026-12-26
 
 - Return to the upstream androidtvremote2 TLS implementation instead of the speculative custom TLS override.
