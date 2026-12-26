@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.17 - 2026-12-26
+
+- Retry Android TV Remote telemetry while MiLink remains connected, covering TVs that start the remote service slightly later.
+- Cancel the telemetry retry task cleanly when the integration unloads.
+
 ## 1.0.16 - 2026-12-26
 
 - Keep the media player and remote entities available while the TV is asleep so Wake-on-LAN can be triggered from Home Assistant.
