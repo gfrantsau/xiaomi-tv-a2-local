@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.13 - 2026-12-26
+
+- Fix the Home Assistant config schema declaration so config-entry setup reaches the integration setup code correctly.
+- Move certificate creation and certificate file checks/removal to the executor instead of blocking the Home Assistant event loop.
+
 ## 1.0.12 - 2026-12-26
 
 - Stop rejecting an existing paired certificate based on a local certificate-shape heuristic; the TV remains the authority for TLS identity validation.
