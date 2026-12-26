@@ -64,6 +64,7 @@ class XiaomiTVA2Api:
         self._telemetry_volume: dict[str, Any] | None = None
         self._lock = asyncio.Lock()
         self._retry_task: asyncio.Task[None] | None = None
+        self._telemetry_retry_task: asyncio.Task[None] | None = None
 
         root = Path(hass.config.path(DOMAIN, "certificates"))
         root.mkdir(parents=True, exist_ok=True)
@@ -281,10 +282,28 @@ class XiaomiTVA2Api:
                 self._available = True
                 self._power_state = True
                 self._notify()
-                await self._start_atv_telemetry()
+                self._start_telemetry_retry_task()
                 return
             except (CannotConnect, ConnectionClosed, TimeoutError, OSError):
                 continue
+
+    def _start_telemetry_retry_task(self) -> None:
+        if self.protocol != "milink":
+            return
+        if self._telemetry_retry_task and not self._telemetry_retry_task.done():
+            return
+        self._telemetry_retry_task = self.hass.async_create_task(
+            self._async_telemetry_retry()
+        )
+
+    async def _async_telemetry_retry(self) -> None:
+        for _ in range(6):
+            if self.protocol != "milink" or not self._available:
+                return
+            await self._start_atv_telemetry()
+            if self.client.volume_info is not None or self.client.device_info is not None:
+                return
+            await asyncio.sleep(5)
 
     async def _start_atv_telemetry(self) -> None:
         if self.protocol != "milink":
@@ -440,6 +459,9 @@ class XiaomiTVA2Api:
         if self._retry_task:
             self._retry_task.cancel()
             self._retry_task = None
+        if self._telemetry_retry_task:
+            self._telemetry_retry_task.cancel()
+            self._telemetry_retry_task = None
         async with self._lock:
             self.client.disconnect()
             self._available = False
