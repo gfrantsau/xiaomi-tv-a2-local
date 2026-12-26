@@ -4,6 +4,8 @@ A native Home Assistant custom integration for Xiaomi TV A2 televisions using th
 
 The integration is deliberately independent of Xiaomi Cloud, Mi Home and ADB. Home Assistant connects directly to the TV on the LAN, performs the Android TV Remote pairing once, stores the client certificate locally, and keeps a persistent local control session.
 
+Xiaomi TV A2 units can identify themselves to Android TV services as "MiTV-MOOQ1" (platform "tarzan"). This is the internal platform identifier and does not change the integration's Xiaomi TV A2 target.
+
 ## What it provides
 
 The main TV entity exposes:
@@ -31,6 +33,7 @@ The integration uses:
 
 - TCP 6467 for pairing
 - TCP 6466 for the persistent control session
+- TLS 1.2 on the Xiaomi A2 remote transport
 - mDNS service discovery through the Home Assistant zeroconf integration
 
 No inbound server is opened by this integration.
@@ -67,7 +70,7 @@ Enter the TV's local IP address.
 
 The TV will display an Android TV Remote pairing dialog and a six-character pairing code. Approve the request on the TV and enter the code in Home Assistant.
 
-After pairing, the certificate is retained under the Home Assistant configuration directory. The TV can be controlled again after Home Assistant restarts without repeating the pairing process.
+After pairing, the certificate is retained under the Home Assistant configuration directory. The integration also performs an immediate TCP 6466 control-channel verification before creating the final config entry. The TV can be controlled again after Home Assistant restarts without repeating the pairing process.
 
 The integration also listens for _androidtvremote2._tcp.local. and can discover TVs automatically when the TV advertises the service.
 
