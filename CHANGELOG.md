@@ -9,7 +9,7 @@
 
 ## 1.0.7 - 2026-12-26
 
-- Pin `androidtvremote2` to exactly 0.3.3, matching Home Assistant 2026.12.2.
+- Require `androidtvremote2` 0.3.3 or newer and log the actual runtime version; Home Assistant controls the exact installed dependency version.
 - Log all unexpected config-flow exceptions instead of surfacing only "Unknown error occurred".
 - Log unexpected config-entry setup exceptions with the integration and entry title.
 - Keep network/auth errors mapped to explicit Home Assistant errors.
