@@ -283,17 +283,31 @@ class XiaomiTVA2Api:
                         self._telemetry_volume = dict(self.client.volume_info)
                     self._start_volume_probe_task()
 
-                    if self.client.is_on is False and not self._wake_atv_power_sent:
+                    if self.client.is_on is True:
+                        self._power_state = True
+                        self._notify()
+                        return
+
+                    if (
+                        self.client.is_on is False
+                        and not self._wake_atv_power_sent
+                    ):
                         self.client.send_key_command("POWER")
                         self._wake_atv_power_sent = True
-                    elif self.client.is_on is True:
-                        self._power_state = True
                 except InvalidAuth:
                     self._telemetry_connected = False
                 except (CannotConnect, ConnectionClosed, TimeoutError, OSError):
                     pass
 
-            if self.protocol == "milink" and not self._available:
+            if self._telemetry_connected:
+                for _ in range(10):
+                    if self.client.is_on is True:
+                        self._power_state = True
+                        self._notify()
+                        return
+                    await asyncio.sleep(0.5)
+
+            if self.protocol == "milink" and not self._available and not self._wake_milink_power_sent:
                 try:
                     async with self._lock:
                         if self.milink:
@@ -303,24 +317,22 @@ class XiaomiTVA2Api:
                             self._handle_available,
                         )
                         await self.milink.async_connect()
-
-                    if not self._wake_milink_power_sent:
-                        await self.milink.async_send_key("POWER")
-                        self._wake_milink_power_sent = True
+                    await self.milink.async_send_key("POWER")
+                    self._wake_milink_power_sent = True
                 except (ConnectionError, OSError, TimeoutError):
                     pass
+
+                await asyncio.sleep(2)
+
+                if self._telemetry_connected and self.client.is_on is True:
+                    self._power_state = True
+                    self._notify()
+                    return
 
             if now >= next_wol and self._wake_wol_count < 3:
                 if await self._send_wake_on_lan():
                     self._wake_wol_count += 1
                 next_wol = now + 8
-
-            if self.client.is_on is True:
-                self._power_state = True
-                self._notify()
-                if self.protocol != "milink" or self._available:
-                    self._start_telemetry_retry_task()
-                    return
 
             self._notify()
             await asyncio.sleep(2)
@@ -390,20 +402,46 @@ class XiaomiTVA2Api:
         if self.client.volume_info is not None or not self._telemetry_connected:
             return
 
+        original_volume: int | None = None
+
         try:
-            self.client.send_key_command("VOLUME_MUTE")
-            for _ in range(10):
-                if self.client.volume_info is not None or not self._telemetry_connected:
+            self.client.send_key_command("VOLUME_UP")
+            for _ in range(20):
+                info = self.client.volume_info
+                if info is not None:
+                    original_volume = int(info["level"]) - 1
                     break
+                if not self._telemetry_connected:
+                    return
                 await asyncio.sleep(0.1)
+
+            if self.client.volume_info is None:
+                self.client.send_key_command("VOLUME_DOWN")
+                for _ in range(20):
+                    if self.client.volume_info is not None or not self._telemetry_connected:
+                        break
+                    await asyncio.sleep(0.1)
+
+            if self._telemetry_connected:
+                self.client.send_key_command("VOLUME_DOWN")
+                for _ in range(20):
+                    if self.client.volume_info is not None:
+                        break
+                    await asyncio.sleep(0.1)
         except (ConnectionClosed, OSError):
             return
-        finally:
-            if self._telemetry_connected:
-                try:
-                    self.client.send_key_command("VOLUME_MUTE")
-                except (ConnectionClosed, OSError):
-                    pass
+
+        if original_volume is not None:
+            current = self.client.volume_info
+            if current is not None:
+                delta = original_volume - int(current["level"])
+                key = "VOLUME_UP" if delta > 0 else "VOLUME_DOWN"
+                for _ in range(abs(delta)):
+                    try:
+                        self.client.send_key_command(key)
+                    except (ConnectionClosed, OSError):
+                        return
+                    await asyncio.sleep(0.05)
 
     async def async_setup(self) -> None:
         await self._refresh_mac()
