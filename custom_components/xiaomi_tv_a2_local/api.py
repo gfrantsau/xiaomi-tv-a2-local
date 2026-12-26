@@ -288,11 +288,12 @@ class XiaomiTVA2Api:
                 raise
             except (CannotConnect, ConnectionClosed, TimeoutError) as exc:
                 self._available = False
-                _LOGGER.warning(
-                    "Initial Xiaomi TV A2 Android TV Remote connection failed for %s: %s. "
-                    "The integration will keep retrying in the background.",
+                _LOGGER.info(
+                    "Initial Xiaomi TV A2 Android TV Remote connection failed for %s "
+                    "(%s: %s). The integration will keep retrying in the background.",
                     self.host,
-                    exc,
+                    type(exc).__name__,
+                    str(exc) or "no error details",
                 )
                 self._start_retry_task()
                 return
