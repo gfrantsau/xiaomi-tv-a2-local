@@ -371,6 +371,8 @@ class XiaomiTVA2Api:
             )
         else:
             self._telemetry_connected = True
+            if self.client.volume_info is not None:
+                self._telemetry_volume = dict(self.client.volume_info)
             self.client.keep_reconnecting()
 
     def _start_volume_probe_task(self) -> None:
@@ -580,7 +582,9 @@ class XiaomiTVA2Api:
                 if delay:
                     await asyncio.sleep(delay)
             return
-        if self.protocol == "milink" and self._telemetry_connected:
+        if self.protocol == "milink":
+            if not self._telemetry_connected:
+                raise ConnectionClosed("No TV control channel is available")
             for _ in range(num_repeats):
                 if hold > 0:
                     self.client.send_key_command(key, "START_LONG")
@@ -588,12 +592,12 @@ class XiaomiTVA2Api:
                     self.client.send_key_command(key, "END_LONG")
                 else:
                     self.client.send_key_command(key, direction)
+                if str(key).upper().replace("KEYCODE_", "") == "POWER":
+                    self._power_state = True
                 if delay:
                     await asyncio.sleep(delay)
             return
-        if self.protocol != "milink":
-            if num_repeats < 1:
-                raise ValueError("num_repeats must be at least 1")
+        if num_repeats < 1:
             raise ValueError("num_repeats must be at least 1")
         for _ in range(num_repeats):
             if hold > 0:
@@ -697,6 +701,8 @@ class XiaomiTVA2Api:
             return
         self._telemetry_connected = available
         if available:
+            if self.client.volume_info is not None:
+                self._telemetry_volume = dict(self.client.volume_info)
             self._start_volume_probe_task()
         elif self._available:
             self._start_telemetry_retry_task()
