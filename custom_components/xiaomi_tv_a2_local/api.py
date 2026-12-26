@@ -65,6 +65,8 @@ class XiaomiTVA2Api:
         self._lock = asyncio.Lock()
         self._retry_task: asyncio.Task[None] | None = None
         self._telemetry_retry_task: asyncio.Task[None] | None = None
+        self._telemetry_connected = False
+        self._telemetry_probe_task: asyncio.Task[None] | None = None
 
         root = Path(hass.config.path(DOMAIN, "certificates"))
         root.mkdir(parents=True, exist_ok=True)
@@ -300,8 +302,11 @@ class XiaomiTVA2Api:
         for _ in range(6):
             if self.protocol != "milink" or not self._available:
                 return
+            if self._telemetry_connected:
+                return
             await self._start_atv_telemetry()
-            if self.client.volume_info is not None or self.client.device_info is not None:
+            if self._telemetry_connected:
+                self._start_volume_probe_task()
                 return
             await asyncio.sleep(5)
 
@@ -329,7 +334,38 @@ class XiaomiTVA2Api:
                 str(exc) or "no error details",
             )
         else:
+            self._telemetry_connected = True
             self.client.keep_reconnecting()
+
+    def _start_volume_probe_task(self) -> None:
+        if self.protocol != "milink" or not self._telemetry_connected:
+            return
+        if self.client.volume_info is not None:
+            return
+        if self._telemetry_probe_task and not self._telemetry_probe_task.done():
+            return
+        self._telemetry_probe_task = self.hass.async_create_task(
+            self._async_probe_volume()
+        )
+
+    async def _async_probe_volume(self) -> None:
+        if self.client.volume_info is not None or not self._telemetry_connected:
+            return
+
+        try:
+            self.client.send_key_command("VOLUME_MUTE")
+            for _ in range(10):
+                if self.client.volume_info is not None or not self._telemetry_connected:
+                    break
+                await asyncio.sleep(0.1)
+        except (ConnectionClosed, OSError):
+            return
+        finally:
+            if self._telemetry_connected:
+                try:
+                    self.client.send_key_command("VOLUME_MUTE")
+                except (ConnectionClosed, OSError):
+                    pass
 
     async def async_setup(self) -> None:
         await self._refresh_mac()
@@ -362,6 +398,7 @@ class XiaomiTVA2Api:
             except (ConnectionError, OSError, TimeoutError) as exc:
                 self._available = False
                 raise CannotConnect(f"MiLink connection failed: {exc}") from exc
+            self._start_telemetry_retry_task()
             return
 
         for attempt in range(3):
@@ -462,6 +499,9 @@ class XiaomiTVA2Api:
         if self._telemetry_retry_task:
             self._telemetry_retry_task.cancel()
             self._telemetry_retry_task = None
+        if self._telemetry_probe_task:
+            self._telemetry_probe_task.cancel()
+            self._telemetry_probe_task = None
         async with self._lock:
             self.client.disconnect()
             self._available = False
@@ -473,6 +513,7 @@ class XiaomiTVA2Api:
                 await self.milink.async_disconnect()
             self.milink = MiLinkClient(self.host, self._handle_available)
             await self.milink.async_connect()
+            self._start_telemetry_retry_task()
             return
         if self._retry_task:
             self._retry_task.cancel()
@@ -600,6 +641,8 @@ class XiaomiTVA2Api:
     @callback
     def _handle_available(self, available: bool) -> None:
         self._available = available
+        if not available:
+            self._telemetry_connected = False
         self._notify()
 
     @callback
