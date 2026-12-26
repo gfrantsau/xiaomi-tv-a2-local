@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .certificate import is_xiaomi_certificate
+from .milink import MiLinkClient
 from .const import (
     CONF_ENABLE_IME,
     CONF_ENABLE_VOICE,
@@ -67,6 +68,8 @@ class XiaomiTVA2Api:
         self.certfile = root / f"{identity}.pem"
         self.keyfile = root / f"{identity}.key"
 
+        self.protocol = entry.data.get("protocol", "androidtv_remote")
+        self.milink: MiLinkClient | None = None
         self.client_name = "Mi Remote"
         self._certificate_replaced = not is_xiaomi_certificate(
             self.certfile,
@@ -99,27 +102,46 @@ class XiaomiTVA2Api:
 
     @property
     def is_on(self) -> bool | None:
+        if self.protocol == "milink":
+            return self.milink.is_on if self.milink else None
         return self.client.is_on
 
     @property
     def current_app(self) -> str | None:
+        if self.protocol == "milink":
+            return None
         return self.client.current_app
 
     @property
     def volume_info(self) -> dict[str, Any] | None:
+        if self.protocol == "milink":
+            return None
         info = self.client.volume_info
         return dict(info) if info else None
 
     @property
     def device_info(self) -> dict[str, Any] | None:
+        if self.protocol == "milink":
+            return {"manufacturer": "Xiaomi", "model": "Xiaomi TV A2 (MiLink)"}
         info = self.client.device_info
         return dict(info) if info else None
 
     @property
     def is_voice_enabled(self) -> bool | None:
+        if self.protocol == "milink":
+            return False
         return self.client.is_voice_enabled
 
     async def async_setup(self) -> None:
+        if self.protocol == "milink":
+            self.milink = MiLinkClient(self.host, self._handle_available)
+            try:
+                await self.milink.async_connect()
+            except (ConnectionError, OSError, TimeoutError) as exc:
+                self._available = False
+                raise CannotConnect(f"MiLink connection failed: {exc}") from exc
+            return
+
         if self._certificate_replaced:
             raise InvalidAuth(
                 "The stored client certificate uses an incompatible format and must be re-paired"
@@ -131,7 +153,7 @@ class XiaomiTVA2Api:
         except (CannotConnect, ConnectionClosed, TimeoutError) as exc:
             self._available = False
             _LOGGER.warning(
-                "Initial Xiaomi TV A2 control connection failed for %s: %s. "
+                "Initial Xiaomi TV A2 Android TV Remote connection failed for %s: %s. "
                 "The integration will keep retrying in the background.",
                 self.host,
                 exc,
@@ -141,6 +163,7 @@ class XiaomiTVA2Api:
             self._available = True
             self.client.keep_reconnecting(self._handle_reauth)
             self._notify()
+
 
     def _start_retry_task(self) -> None:
         if self._retry_task and not self._retry_task.done():
@@ -175,6 +198,9 @@ class XiaomiTVA2Api:
                 )
 
     async def async_unload(self) -> None:
+        if self.milink:
+            await self.milink.async_disconnect()
+            self.milink = None
         if self._retry_task:
             self._retry_task.cancel()
             self._retry_task = None
@@ -184,6 +210,12 @@ class XiaomiTVA2Api:
         self._notify()
 
     async def async_reconnect(self) -> None:
+        if self.protocol == "milink":
+            if self.milink:
+                await self.milink.async_disconnect()
+            self.milink = MiLinkClient(self.host, self._handle_available)
+            await self.milink.async_connect()
+            return
         if self._retry_task:
             self._retry_task.cancel()
             self._retry_task = None
@@ -205,6 +237,14 @@ class XiaomiTVA2Api:
     ) -> None:
         if not self._available:
             raise ConnectionClosed("The TV remote session is not available")
+        if self.protocol == "milink":
+            for _ in range(num_repeats):
+                if not self.milink:
+                    raise ConnectionClosed("MiLink is not connected")
+                await self.milink.async_send_key(key, hold=hold)
+                if delay:
+                    await asyncio.sleep(delay)
+            return
         if num_repeats < 1:
             raise ValueError("num_repeats must be at least 1")
         for _ in range(num_repeats):
@@ -222,6 +262,8 @@ class XiaomiTVA2Api:
             raise ConnectionClosed("The TV remote session is not available")
         if not text:
             raise ValueError("text must not be empty")
+        if self.protocol == "milink":
+            raise NotImplementedError("MiLink does not provide Android TV IME text input")
         self.client.send_text(text)
 
     async def async_launch_app(self, app: str) -> None:
@@ -229,11 +271,15 @@ class XiaomiTVA2Api:
             raise ConnectionClosed("The TV remote session is not available")
         if not app:
             raise ValueError("app must not be empty")
+        if self.protocol == "milink":
+            raise NotImplementedError("MiLink does not provide application launching")
         self.client.send_launch_app_command(app)
 
     async def async_set_volume_level(self, level: float) -> None:
         if not 0 <= level <= 1:
             raise ValueError("volume must be between 0 and 1")
+        if self.protocol == "milink":
+            raise NotImplementedError("MiLink does not report volume level")
         info = self.volume_info
         if not info or not info.get("max"):
             raise ConnectionClosed("The TV has not reported volume information")
@@ -242,7 +288,12 @@ class XiaomiTVA2Api:
         delta = target - current
         key = "VOLUME_UP" if delta > 0 else "VOLUME_DOWN"
         for _ in range(abs(delta)):
-            self.client.send_key_command(key)
+            if self.protocol == "milink":
+            if not self.milink:
+                raise ConnectionClosed("MiLink is not connected")
+            await self.milink.async_send_key(key)
+            return
+        self.client.send_key_command(key)
             await asyncio.sleep(0.03)
 
     async def async_mute(self, mute: bool) -> None:
