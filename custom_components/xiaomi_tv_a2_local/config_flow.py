@@ -23,6 +23,7 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 _LOGGER = logging.getLogger(__name__)
 
 from .api import XiaomiTVA2Remote
+from .certificate import generate_client_certificate
 
 from .const import (
     CONF_ENABLE_IME,
@@ -59,6 +60,9 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._certfile.unlink(missing_ok=True)
             self._keyfile.unlink(missing_ok=True)
 
+        if not self._certfile.is_file() or not self._keyfile.is_file():
+            generate_client_certificate(self._certfile, self._keyfile)
+
         loop = asyncio.get_running_loop()
         self._api = XiaomiTVA2Remote(
             client_name=self._client_name(),
@@ -68,7 +72,6 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             loop=loop,
             enable_ime=False,
         )
-        await self._api.async_generate_cert_if_missing()
 
         self._name, raw_mac = await self._api.async_get_name_and_mac()
         self._mac = format_mac(raw_mac) or raw_mac
