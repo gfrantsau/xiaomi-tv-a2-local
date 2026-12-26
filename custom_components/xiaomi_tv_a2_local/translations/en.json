@@ -33,7 +33,8 @@
     },
     "error": {
       "cannot_connect": "Could not reach the TV on the local network.",
-      "invalid_pin": "The pairing code was rejected. Check the code on the TV and try again."
+      "invalid_pin": "The pairing code was rejected. Check the code on the TV and try again.",
+      "pairing_failed": "The TV accepted the pairing request, but the local control channel could not be established. Check the Home Assistant log for details."
     },
     "abort": {
       "already_configured": "This TV is already configured.",
