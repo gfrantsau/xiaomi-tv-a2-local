@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-from androidtvremote2 import AndroidTVRemote, CannotConnect, ConnectionClosed, InvalidAuth
+from androidtvremote2 import CannotConnect, ConnectionClosed, InvalidAuth
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
@@ -21,6 +21,8 @@ from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 _LOGGER = logging.getLogger(__name__)
+
+from .api import XiaomiTVA2Remote
 
 from .const import (
     CONF_ENABLE_IME,
@@ -37,7 +39,7 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
     _host: str
     _name: str
     _mac: str
-    _api: AndroidTVRemote
+    _api: XiaomiTVA2Remote
     _certfile: Path
     _keyfile: Path
 
@@ -45,52 +47,25 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
     def _client_name() -> str:
         return "Home Assistant - Xiaomi TV A2 Local"
 
-    def _paths(self, mac: str) -> tuple[Path, Path]:
+    def _paths(self, host: str) -> tuple[Path, Path]:
         root = Path(self.hass.config.path(DOMAIN, "certificates"))
-        root.mkdir(parents=True, exist_ok=True)
-        identity = hashlib.sha256(mac.lower().encode()).hexdigest()[:16]
-        return root / f"{identity}.pem", root / f"{identity}.key"
-
-    def _probe_paths(self, host: str) -> tuple[Path, Path]:
-        root = Path(self.hass.config.path(DOMAIN, "certificates", "probe"))
         root.mkdir(parents=True, exist_ok=True)
         identity = hashlib.sha256(host.encode()).hexdigest()[:16]
         return root / f"{identity}.pem", root / f"{identity}.key"
 
-    async def _probe(self, host: str) -> tuple[str, str]:
-        certfile, keyfile = self._probe_paths(host)
-        loop = asyncio.get_running_loop()
-        remote = AndroidTVRemote(
-            client_name=self._client_name(),
-            certfile=str(certfile),
-            keyfile=str(keyfile),
-            host=host,
-            loop=loop,
-            enable_ime=False,
-        )
-        await remote.async_generate_cert_if_missing()
-        try:
-            return await remote.async_get_name_and_mac()
-        finally:
-            remote.disconnect()
-            certfile.unlink(missing_ok=True)
-            keyfile.unlink(missing_ok=True)
-
     async def _prepare_pairing(self, *, reset_certificate: bool = False) -> None:
-        self._name, raw_mac = await self._probe(self._host)
-        self._mac = format_mac(raw_mac) or raw_mac
         await self.async_set_unique_id(self._mac)
 
         if self.source not in {SOURCE_REAUTH, SOURCE_RECONFIGURE}:
             self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
 
-        self._certfile, self._keyfile = self._paths(self._mac)
+        self._certfile, self._keyfile = self._paths(self._host)
         if reset_certificate or self.source not in {SOURCE_REAUTH, SOURCE_RECONFIGURE}:
             self._certfile.unlink(missing_ok=True)
             self._keyfile.unlink(missing_ok=True)
 
         loop = asyncio.get_running_loop()
-        self._api = AndroidTVRemote(
+        self._api = XiaomiTVA2Remote(
             client_name=self._client_name(),
             certfile=str(self._certfile),
             keyfile=str(self._keyfile),
@@ -100,13 +75,18 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         await self._api.async_generate_cert_if_missing()
         try:
+            self._name, raw_mac = await self._api.async_get_name_and_mac()
+            self._mac = format_mac(raw_mac) or raw_mac
+            await self.async_set_unique_id(self._mac)
+            if self.source not in {SOURCE_REAUTH, SOURCE_RECONFIGURE}:
+                self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
             await self._api.async_start_pairing()
         except InvalidAuth:
             self._api.disconnect()
             self._certfile.unlink(missing_ok=True)
             self._keyfile.unlink(missing_ok=True)
             loop = asyncio.get_running_loop()
-            self._api = AndroidTVRemote(
+            self._api = XiaomiTVA2Remote(
                 client_name=self._client_name(),
                 certfile=str(self._certfile),
                 keyfile=str(self._keyfile),
