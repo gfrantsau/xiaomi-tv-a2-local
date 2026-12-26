@@ -10,4 +10,4 @@ License: Apache License 2.0
 
 This integration uses androidtvremote2 for Android TV Remote v2 TLS pairing, the local control session, key injection, text input, application launching and state callbacks.
 
-The dependency is installed from PyPI by Home Assistant according to the pinned version in manifest.json.
+The dependency is installed from PyPI by Home Assistant according to the minimum version declared in manifest.json.
