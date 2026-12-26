@@ -86,12 +86,13 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._certfile.unlink(missing_ok=True)
             self._keyfile.unlink(missing_ok=True)
 
+        loop = asyncio.get_running_loop()
         self._api = AndroidTVRemote(
             client_name=self._client_name(),
             certfile=str(self._certfile),
             keyfile=str(self._keyfile),
             host=self._host,
-            loop=self.hass.loop,
+            loop=loop,
             enable_ime=True,
         )
         await self._api.async_generate_cert_if_missing()
@@ -101,12 +102,13 @@ class XiaomiTVA2ConfigFlow(ConfigFlow, domain=DOMAIN):
             self._api.disconnect()
             self._certfile.unlink(missing_ok=True)
             self._keyfile.unlink(missing_ok=True)
+            loop = asyncio.get_running_loop()
             self._api = AndroidTVRemote(
                 client_name=self._client_name(),
                 certfile=str(self._certfile),
                 keyfile=str(self._keyfile),
                 host=self._host,
-                loop=self.hass.loop,
+                loop=loop,
                 enable_ime=True,
             )
             await self._api.async_generate_cert_if_missing()
