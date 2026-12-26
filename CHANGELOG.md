@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.16 - 2026-12-26
+
+- Keep the media player and remote entities available while the TV is asleep so Wake-on-LAN can be triggered from Home Assistant.
+- Preserve the last known power state across MiLink disconnects instead of treating a closed socket as immediate entity unavailability.
+- Use Android TV Remote as an optional background telemetry channel while MiLink remains the primary control protocol.
+- Restore live volume level and mute telemetry when the existing Android TV Remote pairing is available.
+- Fall back to an ARP cache lookup for the real TV MAC address before attempting Android TV Remote MAC discovery.
+- Keep Wake-on-LAN independent from the live MiLink socket state.
+
 ## 1.0.15 - 2026-12-26
 
 - Persist the real TV MAC address during MiLink setup when Android TV Remote is reachable.
