@@ -149,7 +149,10 @@ class XiaomiTVA2Api:
                 except OSError:
                     pass
                 self.protocol = "milink"
-                self.entry.data["protocol"] = "milink"
+                self.hass.config_entries.async_update_entry(
+                    self.entry,
+                    data={**self.entry.data, "protocol": "milink"},
+                )
 
         if self.protocol == "milink":
             self.milink = MiLinkClient(self.host, self._handle_available)
