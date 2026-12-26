@@ -7,6 +7,7 @@
 - Remove SAN and CA basic constraints from the client certificate.
 - Keep the same certificate across discovery, pairing and TCP 6466 control.
 - Add a unit test for the expected certificate shape.
+- Automatically trigger re-authentication when an older certificate format is detected.
 
 ## 1.0.5 - 2026-12-26
 
