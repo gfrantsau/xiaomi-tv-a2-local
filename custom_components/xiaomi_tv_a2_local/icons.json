@@ -1,0 +1,8 @@
+{
+  "services": {
+    "send_key": "mdi:remote",
+    "send_text": "mdi:form-textbox",
+    "launch_app": "mdi:application",
+    "reconnect": "mdi:connection"
+  }
+}
