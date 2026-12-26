@@ -67,6 +67,9 @@ class XiaomiTVA2Api:
         self._telemetry_retry_task: asyncio.Task[None] | None = None
         self._telemetry_connected = False
         self._telemetry_probe_task: asyncio.Task[None] | None = None
+        self._wake_atv_power_sent = False
+        self._wake_milink_power_sent = False
+        self._wake_wol_count = 0
 
         root = Path(hass.config.path(DOMAIN, "certificates"))
         root.mkdir(parents=True, exist_ok=True)
@@ -239,10 +242,9 @@ class XiaomiTVA2Api:
             return
 
         await self._refresh_mac()
-        if not await self._send_wake_on_lan():
-            raise ConnectionClosed(
-                "The TV is offline and no Wake-on-LAN MAC address is available"
-            )
+        self._wake_atv_power_sent = False
+        self._wake_milink_power_sent = False
+        self._wake_wol_count = 0
 
         self._power_state = False
         self._notify()
@@ -262,15 +264,38 @@ class XiaomiTVA2Api:
         )
 
     async def _async_wake_retry_connection(self) -> None:
-        deadline = asyncio.get_running_loop().time() + 30
+        deadline = asyncio.get_running_loop().time() + 40
+        next_wol = asyncio.get_running_loop().time()
+
         while asyncio.get_running_loop().time() < deadline:
-            await asyncio.sleep(2)
-            if self._available:
-                self._notify()
-                return
-            try:
-                async with self._lock:
-                    if self.protocol == "milink":
+            now = asyncio.get_running_loop().time()
+
+            if not self._telemetry_connected:
+                try:
+                    async with self._lock:
+                        await asyncio.wait_for(
+                            self.client.async_connect(),
+                            timeout=5.0,
+                        )
+                    self._telemetry_connected = True
+                    self.client.keep_reconnecting()
+                    if self.client.volume_info is not None:
+                        self._telemetry_volume = dict(self.client.volume_info)
+                    self._start_volume_probe_task()
+
+                    if self.client.is_on is False and not self._wake_atv_power_sent:
+                        self.client.send_key_command("POWER")
+                        self._wake_atv_power_sent = True
+                    elif self.client.is_on is True:
+                        self._power_state = True
+                except InvalidAuth:
+                    self._telemetry_connected = False
+                except (CannotConnect, ConnectionClosed, TimeoutError, OSError):
+                    pass
+
+            if self.protocol == "milink" and not self._available:
+                try:
+                    async with self._lock:
                         if self.milink:
                             await self.milink.async_disconnect()
                         self.milink = MiLinkClient(
@@ -278,18 +303,27 @@ class XiaomiTVA2Api:
                             self._handle_available,
                         )
                         await self.milink.async_connect()
-                    else:
-                        await asyncio.wait_for(
-                            self.client.async_connect(),
-                            timeout=5.0,
-                        )
-                self._available = True
+
+                    if not self._wake_milink_power_sent:
+                        await self.milink.async_send_key("POWER")
+                        self._wake_milink_power_sent = True
+                except (ConnectionError, OSError, TimeoutError):
+                    pass
+
+            if now >= next_wol and self._wake_wol_count < 3:
+                if await self._send_wake_on_lan():
+                    self._wake_wol_count += 1
+                next_wol = now + 8
+
+            if self.client.is_on is True:
                 self._power_state = True
                 self._notify()
-                self._start_telemetry_retry_task()
-                return
-            except (CannotConnect, ConnectionClosed, TimeoutError, OSError):
-                continue
+                if self.protocol != "milink" or self._available:
+                    self._start_telemetry_retry_task()
+                    return
+
+            self._notify()
+            await asyncio.sleep(2)
 
     def _start_telemetry_retry_task(self) -> None:
         if self.protocol != "milink":
@@ -536,19 +570,30 @@ class XiaomiTVA2Api:
         delay: float = 0.0,
         hold: float = 0.0,
     ) -> None:
-        if not self._available:
+        if not self._available and not self._telemetry_connected:
             raise ConnectionClosed("The TV remote session is not available")
-        if self.protocol == "milink":
+        if self.protocol == "milink" and self.milink and self.milink.available:
             for _ in range(num_repeats):
-                if not self.milink:
-                    raise ConnectionClosed("MiLink is not connected")
                 await self.milink.async_send_key(key, hold=hold)
                 if str(key).upper().replace("KEYCODE_", "") == "POWER":
                     self._power_state = self.milink.is_on
                 if delay:
                     await asyncio.sleep(delay)
             return
-        if num_repeats < 1:
+        if self.protocol == "milink" and self._telemetry_connected:
+            for _ in range(num_repeats):
+                if hold > 0:
+                    self.client.send_key_command(key, "START_LONG")
+                    await asyncio.sleep(hold)
+                    self.client.send_key_command(key, "END_LONG")
+                else:
+                    self.client.send_key_command(key, direction)
+                if delay:
+                    await asyncio.sleep(delay)
+            return
+        if self.protocol != "milink":
+            if num_repeats < 1:
+                raise ValueError("num_repeats must be at least 1")
             raise ValueError("num_repeats must be at least 1")
         for _ in range(num_repeats):
             if hold > 0:
@@ -599,10 +644,16 @@ class XiaomiTVA2Api:
 
     async def async_mute(self, mute: bool) -> None:
         if self.protocol == "milink":
-            if not self.milink:
-                raise ConnectionClosed("MiLink is not connected")
-            await self.milink.async_send_key("VOLUME_MUTE")
-            return
+            if self.milink and self.milink.available:
+                await self.milink.async_send_key("VOLUME_MUTE")
+                return
+            if self._telemetry_connected:
+                info = self.volume_info
+                if info and bool(info.get("muted")) == mute:
+                    return
+                self.client.send_key_command("VOLUME_MUTE")
+                return
+            raise ConnectionClosed("No TV control channel is available")
         info = self.volume_info
         if info and bool(info.get("muted")) == mute:
             return
