@@ -10,7 +10,7 @@ Xiaomi TV A2 units can identify themselves to Android TV services as "MiTV-MOOQ1
 
 The main TV entity exposes:
 
-- power on and off
+- power on and standby
 - volume up and down
 - volume readback and mute state
 - best-effort absolute volume setting
@@ -170,7 +170,7 @@ The Android TV Remote protocol is not a universal TV control API.
 
 It provides remote keys, power and volume information, current foreground app information, text input, application links and other negotiated features. It does not expose a universal HDMI input list or a guaranteed full playback state for every Android TV application.
 
-Absolute volume setting is therefore implemented as a best-effort sequence of local volume key presses based on the TV's last reported volume level. The authoritative state remains the volume value reported by the TV.
+Absolute volume setting is therefore implemented as a best-effort sequence of local volume key presses based on the TV's last reported volume level. The authoritative state remains the volume value reported by the TV. On MiLink-only sessions, the integration uses the already-paired Android TV Remote channel for volume telemetry when available.
 
 Voice capability is negotiable, but a full microphone streaming pipeline is intentionally not exposed as a Home Assistant media entity in this first release.
 
@@ -204,3 +204,7 @@ The GitHub Actions validation workflow performs the same repository-level checks
 The local protocol implementation uses the open-source androidtvremote2 library.
 
 Project license: MIT.
+
+## Power and standby behavior
+
+On Xiaomi TV A2, the normal power command enters Android TV standby rather than cutting mains power. In standby the status LED and USB power behavior can change as part of the TV firmware power-management cycle; this is not the same as a full electrical power-off. Community reports for the A2 also describe standby as the normal power-button mode and confirm Wake-on-LAN support while the TV is in standby. The integration therefore treats standby as the normal OFF state and uses Wake-on-LAN to wake the TV. 
