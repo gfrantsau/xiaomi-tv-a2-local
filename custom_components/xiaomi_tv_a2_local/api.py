@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import ssl
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,32 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
+class XiaomiTVA2Remote(AndroidTVRemote):
+    """Android TV Remote client using the TLS version required by Xiaomi TVs."""
+
+    async def _create_ssl_context(self) -> ssl.SSLContext:
+        if self._ssl_context:
+            return self._ssl_context
+
+        def load_context() -> ssl.SSLContext:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            context.maximum_version = ssl.TLSVersion.TLSv1_2
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE
+            context.load_cert_chain(self._certfile, self._keyfile)
+            return context
+
+        try:
+            self._ssl_context = await self._loop.run_in_executor(
+                None,
+                load_context,
+            )
+        except FileNotFoundError as exc:
+            raise InvalidAuth from exc
+        return self._ssl_context
+
+
 class XiaomiTVA2Api:
     def __init__(self, hass: HomeAssistant, entry) -> None:
         self.hass = hass
@@ -34,12 +61,12 @@ class XiaomiTVA2Api:
 
         root = Path(hass.config.path(DOMAIN, "certificates"))
         root.mkdir(parents=True, exist_ok=True)
-        identity = hashlib.sha256(self.mac.lower().encode()).hexdigest()[:16]
+        identity = hashlib.sha256(self.host.encode()).hexdigest()[:16]
         self.certfile = root / f"{identity}.pem"
         self.keyfile = root / f"{identity}.key"
 
         loop = asyncio.get_running_loop()
-        self.client = AndroidTVRemote(
+        self.client = XiaomiTVA2Remote(
             client_name="Home Assistant - Xiaomi TV A2 Local",
             certfile=str(self.certfile),
             keyfile=str(self.keyfile),
