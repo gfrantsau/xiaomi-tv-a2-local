@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from androidtvremote2 import InvalidAuth
+from importlib.metadata import PackageNotFoundError, version
 import logging
+
+from androidtvremote2 import InvalidAuth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -13,6 +15,11 @@ from .const import DOMAIN
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
+
+try:
+    ANDROIDTVREMOTE2_VERSION = version("androidtvremote2")
+except PackageNotFoundError:
+    ANDROIDTVREMOTE2_VERSION = "unknown"
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema
 
@@ -29,6 +36,11 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    _LOGGER.info(
+        "Setting up Xiaomi TV A2 Local %s using androidtvremote2 %s",
+        entry.title,
+        ANDROIDTVREMOTE2_VERSION,
+    )
     api = XiaomiTVA2Api(hass, entry)
     try:
         await api.async_setup()
