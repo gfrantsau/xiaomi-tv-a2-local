@@ -402,46 +402,27 @@ class XiaomiTVA2Api:
         if self.client.volume_info is not None or not self._telemetry_connected:
             return
 
-        original_volume: int | None = None
-
         try:
             self.client.send_key_command("VOLUME_UP")
             for _ in range(20):
-                info = self.client.volume_info
-                if info is not None:
-                    original_volume = int(info["level"]) - 1
+                if self.client.volume_info is not None or not self._telemetry_connected:
                     break
-                if not self._telemetry_connected:
-                    return
                 await asyncio.sleep(0.1)
 
-            if self.client.volume_info is None:
+            if self.client.volume_info is not None and self._telemetry_connected:
                 self.client.send_key_command("VOLUME_DOWN")
-                for _ in range(20):
-                    if self.client.volume_info is not None or not self._telemetry_connected:
-                        break
-                    await asyncio.sleep(0.1)
+                return
 
-            if self._telemetry_connected:
-                self.client.send_key_command("VOLUME_DOWN")
-                for _ in range(20):
-                    if self.client.volume_info is not None:
-                        break
-                    await asyncio.sleep(0.1)
+            self.client.send_key_command("VOLUME_DOWN")
+            for _ in range(20):
+                if self.client.volume_info is not None or not self._telemetry_connected:
+                    break
+                await asyncio.sleep(0.1)
+
+            if self.client.volume_info is not None and self._telemetry_connected:
+                self.client.send_key_command("VOLUME_UP")
         except (ConnectionClosed, OSError):
             return
-
-        if original_volume is not None:
-            current = self.client.volume_info
-            if current is not None:
-                delta = original_volume - int(current["level"])
-                key = "VOLUME_UP" if delta > 0 else "VOLUME_DOWN"
-                for _ in range(abs(delta)):
-                    try:
-                        self.client.send_key_command(key)
-                    except (ConnectionClosed, OSError):
-                        return
-                    await asyncio.sleep(0.05)
 
     async def async_setup(self) -> None:
         await self._refresh_mac()
