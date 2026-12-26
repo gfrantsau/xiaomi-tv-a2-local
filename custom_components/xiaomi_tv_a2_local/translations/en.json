@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Xiaomi TV A2",
+        "description": "Enter the TV's local IP address. The integration uses Android TV Remote v2 only and never contacts Xiaomi cloud services.",
+        "data": {
+          "host": "TV IP address"
+        }
+      },
+      "pair": {
+        "title": "Pair with the TV",
+        "description": "Approve the pairing dialog on the TV, then enter the six-digit pairing code shown by the TV for {name}.",
+        "data": {
+          "pin": "Pairing code"
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "Xiaomi TV A2 discovered",
+        "description": "A local Android TV Remote service for {name} was found. Continue to pair this TV."
+      },
+      "reauth_confirm": {
+        "title": "Pairing expired",
+        "description": "The saved local certificate is no longer accepted by {name}. Re-pair the TV to restore local control."
+      },
+      "reconfigure": {
+        "title": "Reconfigure Xiaomi TV A2",
+        "description": "Enter the TV's new local IP address.",
+        "data": {
+          "host": "TV IP address"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the TV on the local network.",
+      "invalid_pin": "The pairing code was rejected. Check the code on the TV and try again."
+    },
+    "abort": {
+      "already_configured": "This TV is already configured.",
+      "cannot_connect": "Could not reach the TV on the local network."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Xiaomi TV A2 options",
+        "data": {
+          "enable_ime": "Enable text input and current-app reporting",
+          "enable_voice": "Negotiate Android TV Remote voice capability"
+        }
+      }
+    }
+  }
+}
