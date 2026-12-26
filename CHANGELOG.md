@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.19 - 2026-12-26
+
+- Wake the TV through an already-paired Android TV Remote `POWER` command when that service is reachable during standby.
+- Reconnect to MiLink and send `POWER` after standby before relying on Wake-on-LAN.
+- Use Wake-on-LAN as a repeated fallback rather than the only wake mechanism.
+- Keep Android TV Remote available as a temporary control path if MiLink is not yet back after wake.
+- Preserve the last volume telemetry across Android TV Remote reconnects.
+
 ## 1.0.18 - 2026-12-26
 
 - Start Android TV Remote telemetry on every MiLink setup and reconnect path.
