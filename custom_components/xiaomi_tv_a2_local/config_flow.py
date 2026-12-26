@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-from androidtvremote2 import AndroidTVRemote, CannotConnect, ConnectionClosed, InvalidAuth
+from androidtvremote2 import XiaomiTVA2Remote, CannotConnect, ConnectionClosed, InvalidAuth
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
@@ -18,6 +18,8 @@ from homeassistant.const import CONF_HOST, CONF_MAC, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+
+from .api import XiaomiTVA2Remote
 
 from .const import (
     CONF_ENABLE_IME,
